@@ -123,6 +123,8 @@ function SendForm({ targets, onClose, onDone, onManage }: { targets: SendTarget[
       const { error: fuError } = await supabase.from('call_logs').insert(
         fresh.map((c) => ({
           user_id: user.id,
+          // Kundenbezug: nur sichtbar für mich und wer den Kunden sehen darf (RLS)
+          customer_id: c.id,
           customer_name: [c.first_name, c.last_name].filter(Boolean).join(' '),
           phone_number: c.phone,
           call_time: new Date().toISOString(),
