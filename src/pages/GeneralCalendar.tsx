@@ -5,7 +5,10 @@ import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
 import { format, startOfWeek, addDays, startOfMonth, endOfMonth, endOfWeek, isSameMonth, isSameDay, addMonths, subMonths, isToday } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Plus, Clock, MapPin, AlignLeft, Filter, Calendar as CalendarIcon, List, TentTree } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Clock, MapPin, AlignLeft, Filter, Calendar as CalendarIcon, List, TentTree, ClipboardList } from 'lucide-react';
+import { useCustomerDirectory } from '@/components/customers/useCustomerDirectory';
+import { CustomerPicker } from '@/components/customers/CustomerPicker';
+import { CustomerBrief } from '@/components/customers/CustomerBrief';
 import { cn } from '@/utils/cn';
 import { Modal } from '@/components/Modal';
 import { toast } from 'react-hot-toast';
@@ -20,6 +23,7 @@ type CalendarEvent = {
   end_time: string;
   user_id: string;
   location?: string;
+  customer_id?: string | null;
   color?: string; // 'blue', 'red', 'green', 'yellow'
   type?: 'event' | 'absence' | 'booking' | 'parcel';
   profiles?: {
@@ -30,6 +34,10 @@ type CalendarEvent = {
 
 export const GeneralCalendar = () => {
   const { user } = useStore();
+  // Termin mit Kunde verknüpfen, dann gibt es eine Gesprächsvorbereitung
+  const { customers: directory } = useCustomerDirectory();
+  const [eventCustomerId, setEventCustomerId] = useState<string | null>(null);
+  const [briefFor, setBriefFor] = useState<{ id: string; when: string } | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
@@ -219,6 +227,7 @@ export const GeneralCalendar = () => {
                 end_time: endDateTime.toISOString(),
                 location: eventLocation,
                 color: eventColor,
+                customer_id: eventCustomerId,
             }).eq('id', editingEvent.id);
             if (error) throw error;
             toast.success('Aktualisiert');
@@ -230,6 +239,7 @@ export const GeneralCalendar = () => {
                 end_time: endDateTime.toISOString(),
                 location: eventLocation,
                 color: eventColor,
+                customer_id: eventCustomerId,
                 user_id: user.id
             });
             if (error) throw error;
@@ -322,6 +332,7 @@ export const GeneralCalendar = () => {
       setEventStart('09:00');
       setEventEnd('10:00');
       setEventLocation('');
+      setEventCustomerId(null);
       setEventColor('blue');
   };
 
@@ -331,6 +342,7 @@ export const GeneralCalendar = () => {
       setEventTitle('');
       setEventDesc('');
       setEventLocation('');
+      setEventCustomerId(null);
       setEventColor('blue');
       
       if (startTime && endTime) {
@@ -352,6 +364,7 @@ export const GeneralCalendar = () => {
       setEventStart(format(new Date(event.start_time), 'HH:mm'));
       setEventEnd(format(new Date(event.end_time), 'HH:mm'));
       setEventLocation(event.location || '');
+      setEventCustomerId(event.customer_id || null);
       setEventColor(event.color || 'blue');
       setIsModalOpen(true);
   };
@@ -787,6 +800,20 @@ export const GeneralCalendar = () => {
                 </div>
 
                 <div>
+                    <label htmlFor="event-customer" className="block text-xs font-semibold text-gray-500 mb-1.5">Kunde</label>
+                    <CustomerPicker id="event-customer" customers={directory} value={eventCustomerId} onChange={setEventCustomerId} />
+                    {editingEvent && eventCustomerId && (
+                        <button
+                            type="button"
+                            onClick={() => setBriefFor({ id: eventCustomerId, when: `${editingEvent.title} · ${format(new Date(editingEvent.start_time), "EEE, dd.MM. 'um' HH:mm", { locale: de })}` })}
+                            className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
+                        >
+                            <ClipboardList className="h-4 w-4" /> Gesprächsvorbereitung öffnen
+                        </button>
+                    )}
+                </div>
+
+                <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">Ort</label>
                     <div className="relative">
                         <MapPin className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
@@ -857,6 +884,7 @@ export const GeneralCalendar = () => {
                 </div>
             </form>
         </Modal>
+        <CustomerBrief customerId={briefFor?.id || null} when={briefFor?.when} onClose={() => setBriefFor(null)} />
     </div>
   );
 };
