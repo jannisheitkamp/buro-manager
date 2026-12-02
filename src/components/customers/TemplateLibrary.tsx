@@ -10,7 +10,7 @@ import { useStore } from '@/store/useStore';
 import { customerVars, PLACEHOLDERS, renderTemplate, STARTER_TEMPLATES, unknownVars, type Template } from '@/lib/templates';
 
 const EXAMPLE = { first_name: 'Greta', last_name: 'Roth', contact_person: null };
-const EXAMPLE_EXTRA = { Lücke: 'Hausrat', Vertrag: 'KFZ', Versicherer: 'Proximus', Scheinnummer: 'KF-4711', Ablauf: '01.01.2027', Frist: '30.11.2026' };
+const EXAMPLE_EXTRA = { Lücke: 'Hausratversicherung und Unfallversicherung', Vertrag: 'Kfz-Versicherung', Versicherer: 'Nürnberger Versicherung', Scheinnummer: 'KF-4711', Ablauf: '01.01.2027', Frist: '30.11.2026' };
 
 /** Vorlagen-Bibliothek: eigene Vorlagen anlegen, bearbeiten, löschen */
 export function TemplateLibrary() {
@@ -74,6 +74,7 @@ export function TemplateLibrary() {
       <TemplateFormModal
         editing={editing}
         sender={profile?.full_name || null}
+        bookingUrl={profile?.booking_url || null}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -93,15 +94,15 @@ export function TemplateLibrary() {
   );
 }
 
-function TemplateFormModal({ editing, sender, onClose, onSaved }: { editing: Template | 'new' | null; sender: string | null; onClose: () => void; onSaved: () => void }) {
+function TemplateFormModal({ editing, sender, bookingUrl, onClose, onSaved }: { editing: Template | 'new' | null; sender: string | null; bookingUrl: string | null; onClose: () => void; onSaved: () => void }) {
   return (
     <Modal isOpen={!!editing} onClose={onClose} title={editing === 'new' ? 'Neue Vorlage' : 'Vorlage bearbeiten'} size="2xl">
-      {editing && <TemplateForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? null : editing} sender={sender} onClose={onClose} onSaved={onSaved} />}
+      {editing && <TemplateForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? null : editing} sender={sender} bookingUrl={bookingUrl} onClose={onClose} onSaved={onSaved} />}
     </Modal>
   );
 }
 
-function TemplateForm({ initial, sender, onClose, onSaved }: { initial: Template | null; sender: string | null; onClose: () => void; onSaved: () => void }) {
+function TemplateForm({ initial, sender, bookingUrl, onClose, onSaved }: { initial: Template | null; sender: string | null; bookingUrl: string | null; onClose: () => void; onSaved: () => void }) {
   const { user } = useStore();
   const [name, setName] = useState(initial?.name || '');
   const [subject, setSubject] = useState(initial?.subject || '');
@@ -124,7 +125,7 @@ function TemplateForm({ initial, sender, onClose, onSaved }: { initial: Template
   };
 
   const unknown = unknownVars(`${subject} ${body}`);
-  const vars = customerVars(EXAMPLE, sender || 'Dein Name', EXAMPLE_EXTRA);
+  const vars = customerVars(EXAMPLE, sender || 'Dein Name', EXAMPLE_EXTRA, new Date(), bookingUrl);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

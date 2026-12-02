@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { customerVars, missingVars, renderTemplate, STARTER_TEMPLATES, unknownVars } from './templates';
+import { appointmentSentence, customerVars, missingVars, niceList, niceName, renderTemplate, STARTER_TEMPLATES, unknownVars } from './templates';
 
 describe('Textvorlagen', () => {
   const c = { first_name: 'Greta', last_name: 'Roth', contact_person: null };
@@ -20,5 +20,23 @@ describe('Textvorlagen', () => {
 
   it('Startvorlagen nutzen nur bekannte Platzhalter', () => {
     for (const t of STARTER_TEMPLATES) expect(unknownVars(`${t.subject} ${t.body}`)).toEqual([]);
+  });
+
+  it('schreibt Kürzel aus und verbindet Listen lesbar', () => {
+    expect(niceName('PHV')).toBe('Privathaftpflichtversicherung');
+    expect(niceName('KFZ')).toBe('Kfz-Versicherung');
+    expect(niceName('Rechtsschutz')).toBe('Rechtsschutzversicherung');
+    expect(niceName('Altersvorsorge')).toBe('Altersvorsorge');
+    expect(niceName('Hausrat Plus')).toBe('Hausrat Plus');
+    expect(niceList(['PHV', 'UNF', 'BU'])).toBe('Privathaftpflichtversicherung, Unfallversicherung und Berufsunfähigkeitsversicherung');
+    expect(niceList(['HR'])).toBe('Hausratversicherung');
+  });
+
+  it('Terminsatz mit und ohne Buchungslink', () => {
+    expect(appointmentSentence('https://calendly.com/alex')).toContain('https://calendly.com/alex');
+    expect(appointmentSentence(null)).toContain('Wunschtermin');
+    const v = customerVars(c, 'Alex', {}, new Date(), 'https://calendly.com/alex');
+    expect(renderTemplate('{Terminlink}', v)).toBe('https://calendly.com/alex');
+    expect(missingVars('{Terminlink}', customerVars(c, 'Alex'))).toEqual(['Terminlink']);
   });
 });

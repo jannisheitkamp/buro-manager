@@ -20,6 +20,8 @@ export type Profile = {
   /** Azubis: Chef, dessen Kunden sie bearbeiten dürfen */
   boss_id?: string | null;
   address?: string | null;
+  /** Eigener Terminbuchungslink, z. B. Calendly */
+  booking_url?: string | null;
   is_approved?: boolean;
   phone?: string | null;
   created_at: string;

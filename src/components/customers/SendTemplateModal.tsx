@@ -14,16 +14,26 @@ import { fullName, waNumber, type Customer } from './shared';
 
 export type SendTarget = { customer: Customer; extra?: Vars };
 
+/** Passende Vorlage vorwählen: die erste, die einen der Platzhalter dieses Anlasses nutzt */
+const preferredTemplate = (templates: { id: string; subject: string | null; body: string }[], extra?: Vars) => {
+  const keys = Object.keys(extra || {}).filter((k) => !['Scheinnummer'].includes(k));
+  const fits = (t: { subject: string | null; body: string }) => keys.some((k) => `${t.subject || ''} ${t.body}`.toLowerCase().includes(`{${k.toLowerCase()}}`));
+  return (keys.length && templates.find(fits)) || templates[0];
+};
+
 const SENDER_KEY = 'templates.sender';
-const readSender = (fallback: string): Sender => {
+const readSender = (fallback: string, address: string): Sender => {
   try {
     const s = JSON.parse(localStorage.getItem(SENDER_KEY) || 'null');
-    if (s && typeof s.name === 'string') return { name: s.name, address: s.address || '', place: s.place || '' };
+    if (s && typeof s.name === 'string') return { name: s.name, address: s.address || address, place: s.place || placeOf(address) };
   } catch {
     /* ohne gespeicherten Absender weiter */
   }
-  return { name: fallback, address: '', place: '' };
+  return { name: fallback, address, place: placeOf(address) };
 };
+
+/** Ort aus einer Adresse wie „Lindenweg 56, 44135 Dortmund“ */
+const placeOf = (address: string) => address.match(/\d{5}\s+([^,\n]+)/)?.[1]?.trim() || '';
 
 /** Nachricht aus einer Vorlage an einen oder mehrere Kunden: WhatsApp, E-Mail oder Brief */
 export function SendTemplateModal({ targets, onClose, onDone }: { targets: SendTarget[] | null; onClose: () => void; onDone?: () => void }) {
@@ -48,7 +58,7 @@ function SendForm({ targets, onClose, onDone }: { targets: SendTarget[]; onClose
   const [channel, setChannel] = useState<Channel>('whatsapp');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
-  const [sender, setSender] = useState<Sender>(() => readSender(profile?.full_name || ''));
+  const [sender, setSender] = useState<Sender>(() => readSender(profile?.full_name || '', profile?.address || ''));
   const [sent, setSent] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const series = targets.length > 1;
@@ -56,7 +66,7 @@ function SendForm({ targets, onClose, onDone }: { targets: SendTarget[]; onClose
 
   // Erste Vorlage vorwählen, sobald geladen
   useEffect(() => {
-    if (!templateId && templates.length) pick(templates[0].id);
+    if (!templateId && templates.length) pick(preferredTemplate(templates, targets[0]?.extra).id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templates]);
 
@@ -71,7 +81,7 @@ function SendForm({ targets, onClose, onDone }: { targets: SendTarget[]; onClose
   const rows = useMemo(
     () =>
       targets.map(({ customer: c, extra }) => {
-        const vars = customerVars(c, senderName, extra);
+        const vars = customerVars(c, senderName, extra, new Date(), profile?.booking_url);
         return {
           c,
           subject: renderTemplate(subject, vars),
@@ -80,7 +90,7 @@ function SendForm({ targets, onClose, onDone }: { targets: SendTarget[]; onClose
           phone: waNumber(c.phone),
         };
       }),
-    [targets, subject, body, senderName],
+    [targets, subject, body, senderName, profile?.booking_url],
   );
 
   /** Versand in der Kundenhistorie vermerken */
