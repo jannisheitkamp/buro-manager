@@ -10,9 +10,9 @@ import { Button, EmptyState, PageHeader, PageLoading, Segmented } from '@/compon
 import { CountUp, HeroDivider, HeroPanel, HeroStat, StatusPill, Tag } from '@/components/ui/hero';
 import { CATEGORY_COLORS } from '@/lib/chartTheme';
 import { deadlineTopic, upcomingDeadlines, REMIND_DAYS, type Deadline } from '@/lib/followups';
-import { productByName, useProducts } from '@/lib/products';
+import { useProducts } from '@/lib/products';
 import { GapRulesEditor } from '@/components/GapRulesEditor';
-import { customerGaps, type GapRule } from '@/lib/gaps';
+import { type GapRule } from '@/lib/gaps';
 import { CustomerFormModal } from '@/components/customers/CustomerFormModal';
 import { ExistingContractModal } from '@/components/customers/ExistingContractModal';
 import { CallbackModal } from '@/components/customers/CallbackModal';
@@ -22,6 +22,7 @@ import { GapOverview } from '@/components/customers/GapOverview';
 import { CustomerImportModal } from '@/components/customers/CustomerImportModal';
 import { TemplateLibrary } from '@/components/customers/TemplateLibrary';
 import { SendTemplateModal, type SendTarget } from '@/components/customers/SendTemplateModal';
+import { buildCustomerRow, ENTRY_COLUMNS, existingAsEntry } from '@/components/customers/rows';
 import { niceList, niceName, OWN_INSURER } from '@/lib/templates';
 import {
   BIRTHDAY_DAYS,
@@ -29,8 +30,6 @@ import {
   eur0,
   fullName,
   birthdayLinks,
-  hasLifestyle,
-  nextBirthday,
   nf0,
   product,
   type Customer,
@@ -111,7 +110,7 @@ export const Customers = () => {
       supabase.from('customers').select('*').order('last_name'),
       supabase
         .from('production_entries')
-        .select('id, user_id, managed_by, customer_id, status, category, sub_category, start_date, submission_date, customer_name, customer_firstname, policy_number, commission_amount, life_values, cancelled_at, cancel_reason')
+        .select(ENTRY_COLUMNS)
         .order('submission_date', { ascending: false }),
       supabase.from('callbacks').select('id, customer_id, topic, priority, status, created_at').not('customer_id', 'is', null).neq('status', 'done'),
       supabase.from('contract_followups').select('entry_id, due_date, state'),
@@ -174,32 +173,9 @@ export const Customers = () => {
     return customers
       .map((c) => {
         const all = byCustomer.get(c.id) || [];
-        const active = all.filter((e) => e.status !== 'cancelled');
         const prior = existingBy.get(c.id) || [];
-        // Lücken nach Lebenslage: Gruppen, die ein aktiver Vertrag abdeckt
-        // Betreuer: wer die meisten aktiven Verträge hält, sonst wer den Kunden angelegt hat
-        const counts = new Map<string, number>();
-        active.forEach((e) => {
-          const who = e.managed_by || e.user_id;
-          counts.set(who, (counts.get(who) || 0) + 1);
-        });
-        const owner = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || c.created_by || prior[0]?.created_by || null;
-        const covered = new Set([...active.map(product), ...prior.map((x) => x.sub_category)].map((n) => productByName(n)?.gap_group).filter((g): g is string => !!g));
-        return {
-          customer: c,
-          name: fullName(c),
-          entries: all,
-          active,
-          existing: prior,
-          mine: all.some(mineEntry) || (all.length === 0 && (mineId(c.created_by) || prior.some((x) => mineId(x.created_by)))),
-          owner,
-          cancelled: all.length - active.length,
-          gaps: active.length || prior.length || hasLifestyle(c) ? customerGaps(rules, c, covered) : [],
-          lv: active.reduce((a, e) => a + Number(e.life_values || 0), 0),
-          commission: active.reduce((a, e) => a + Number(e.commission_amount || 0), 0),
-          birthday: c.birth_date ? nextBirthday(c.birth_date) : null,
-          callbacks: callbacks.filter((cb) => cb.customer_id === c.id),
-        };
+        const mine = all.some(mineEntry) || (all.length === 0 && (mineId(c.created_by) || prior.some((x) => mineId(x.created_by))));
+        return buildCustomerRow(c, all, prior, callbacks, rules, mine);
       })
       .filter((r) => scope === 'team' || r.mine)
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -210,29 +186,7 @@ export const Customers = () => {
   // Bestandsverträge der angezeigten Kunden bekommen ebenfalls Fristen
   const existingAsEntries = useMemo<DeadlineEntry[]>(
     () =>
-      rows.flatMap((r) =>
-        r.existing.map((x) => ({
-          id: x.id,
-          user_id: x.created_by,
-          managed_by: null,
-          customer_id: x.customer_id,
-          status: 'policed' as const,
-          category: x.category,
-          sub_category: x.sub_category,
-          start_date: x.start_date,
-          end_date: x.end_date,
-          main_due: x.main_due,
-          submission_date: x.start_date || '',
-          customer_name: r.customer.last_name,
-          customer_firstname: r.customer.first_name,
-          policy_number: x.policy_number,
-          commission_amount: null,
-          life_values: null,
-          cancelled_at: null,
-          cancel_reason: null,
-          existing: x,
-        })),
-      ),
+      rows.flatMap((r) => r.existing.map((x) => existingAsEntry(x, r.customer))),
     [rows],
   );
 

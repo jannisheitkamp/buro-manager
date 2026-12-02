@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, format } from 'date-fns';
 import { Check, FileDown, Mail, MessageCircle, PenLine, Sparkles } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Modal } from '@/components/Modal';
@@ -69,6 +70,10 @@ function SendForm({ targets, onClose, onDone, onManage }: { targets: SendTarget[
   const [sender, setSender] = useState<Sender>(() => readSender(profile?.full_name || '', profile?.address || ''));
   const [sent, setSent] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // Nachhaken: Wiedervorlage, falls der Kunde nicht reagiert (erscheint wie andere Wiedervorlagen im Dashboard)
+  const [followUp, setFollowUp] = useState(true);
+  const [followDays, setFollowDays] = useState(7);
+  const followed = useRef(new Set<string>());
   const series = targets.length > 1;
   const senderName = profile?.full_name || sender.name;
 
@@ -111,6 +116,26 @@ function SendForm({ targets, onClose, onDone, onManage }: { targets: SendTarget[
     });
     const { error } = await supabase.from('customer_notes').insert(notes);
     if (error) toast.error('Versand konnte nicht in der Historie vermerkt werden.');
+    // Pro Kunde höchstens eine Wiedervorlage, auch wenn per WhatsApp und Brief geschickt wird
+    const fresh = followUp ? customers.filter((c) => !followed.current.has(c.id)) : [];
+    if (fresh.length) {
+      const due = format(addDays(new Date(), followDays), 'yyyy-MM-dd');
+      const { error: fuError } = await supabase.from('call_logs').insert(
+        fresh.map((c) => ({
+          user_id: user.id,
+          customer_name: [c.first_name, c.last_name].filter(Boolean).join(' '),
+          phone_number: c.phone,
+          call_time: new Date().toISOString(),
+          reachability: 'nachricht',
+          status: 'wiedervorlage',
+          notes: `Nachhaken: ${how} am ${format(new Date(), 'dd.MM.')} (Vorlage „${templateName}“)`,
+          follow_up_date: due,
+          follow_up_time: '10:00',
+        })),
+      );
+      if (fuError) toast.error('Wiedervorlage zum Nachhaken konnte nicht angelegt werden.');
+      else fresh.forEach((c) => followed.current.add(c.id));
+    }
     setSent((s) => new Set([...s, ...customers.map((c) => c.id)]));
     onDone?.();
   };
@@ -178,6 +203,14 @@ function SendForm({ targets, onClose, onDone, onManage }: { targets: SendTarget[
           <Field label="Ort für das Datum" htmlFor="st-splace"><input id="st-splace" type="text" value={sender.place} onChange={(e) => setSender({ ...sender, place: e.target.value })} className="input" /></Field>
         </fieldset>
       )}
+
+      <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+        <input type="checkbox" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} className="rounded" />
+        Nachhaken, falls keine Antwort kommt: Wiedervorlage in
+        <select aria-label="Tage bis zur Wiedervorlage" value={followDays} onChange={(e) => setFollowDays(Number(e.target.value))} disabled={!followUp} className="input w-auto py-1 text-sm">
+          {[3, 5, 7, 14].map((d) => <option key={d} value={d}>{d} Tagen</option>)}
+        </select>
+      </label>
 
       {!series ? (
         <SinglePreview row={rows[0]} channel={channel} disabled={noText} busy={busy} onLog={(how) => log([rows[0].c], how)} onLetter={() => letters(rows)} />

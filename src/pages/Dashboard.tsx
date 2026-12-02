@@ -28,6 +28,8 @@ import { CountUp, GoalGauge, HeroDivider, HeroPanel, HeroStat, StatusPill } from
 import { STATUS_CONFIG, getStatusConfig, isStatusFresh, type StatusType } from '@/lib/status';
 import { isOfficeClosed, matchesPerson, useReceptionPlan } from '@/lib/reception';
 import { cn } from '@/utils/cn';
+import { displayName, useCustomerDirectory } from '@/components/customers/useCustomerDirectory';
+import { CustomerBrief } from '@/components/customers/CustomerBrief';
 
 /* ------------------------------------------------------------------ */
 /* Typen                                                               */
@@ -51,6 +53,8 @@ type AgendaItem = {
   time: Date;
   urgent: boolean;
   topic?: string | null;
+  /** Termin mit verknüpftem Kunden */
+  customerId?: string | null;
 };
 
 type Post = { id: string; title: string; content: string; created_at: string; profiles?: { full_name: string | null } | null };
@@ -245,6 +249,14 @@ export const Dashboard = () => {
   const [parcelCount, setParcelCount] = useState({ mine: 0, all: 0 });
   const [stats, setStats] = useState<Stats>({ monthLv: 0, monthCommission: 0, yearLv: 0, yearCommission: 0, monthlyGoal: 10000, yearlyGoal: 120000, lvByMonth: Array(12).fill(0) });
   const [openScript, setOpenScript] = useState<string | null>(null);
+  // Anrufer erkennen und Gesprächsvorbereitung für Termine mit Kunde
+  const { findByPhone } = useCustomerDirectory();
+  const [briefFor, setBriefFor] = useState<{ id: string; when: string } | null>(null);
+  const titleOf = (item: AgendaItem) => {
+    if (item.kind !== 'missed' && item.kind !== 'followup') return item.title;
+    const known = item.kind === 'missed' ? findByPhone(item.phone) : [];
+    return known.length === 1 ? displayName(known[0]) : item.title;
+  };
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
   const today = useMemo(() => new Date(), []);
@@ -272,7 +284,7 @@ export const Dashboard = () => {
           .neq('status', 'done')
           .or(`assigned_to.eq.${user.id},assigned_to.is.null`),
         supabase.from('parcels').select('id, recipient_id').eq('status', 'pending'),
-        supabase.from('calendar_events').select('id, title, location, start_time').gte('start_time', dayStart.toISOString()).lte('start_time', dayEnd.toISOString()).order('start_time'),
+        supabase.from('calendar_events').select('id, title, location, start_time, customer_id').gte('start_time', dayStart.toISOString()).lte('start_time', dayEnd.toISOString()).order('start_time'),
         supabase.from('posts').select('id, title, content, created_at, profiles(full_name)').order('created_at', { ascending: false }).limit(2),
         supabase.from('phone_calls').select('id, caller_number, notes, created_at, user_id').eq('status', 'missed').gte('created_at', twoDaysAgo),
         supabase.from('production_entries').select('commission_amount, life_values, submission_date, status').eq('user_id', user.id).gte('submission_date', yearStart),
@@ -335,7 +347,7 @@ export const Dashboard = () => {
         }),
       );
       (eventsRes.data || []).forEach((e) =>
-        items.push({ id: e.id, kind: 'event', title: e.title, meta: e.location, time: new Date(e.start_time), urgent: false }),
+        items.push({ id: e.id, kind: 'event', title: e.title, meta: e.location, time: new Date(e.start_time), urgent: false, customerId: e.customer_id }),
       );
       setAgenda(items);
 
@@ -520,7 +532,7 @@ export const Dashboard = () => {
                           onClick={() => (item.kind === 'callback' ? setOpenScript(openScript === item.id ? null : item.id) : navigate(target))}
                         >
                           <span className="flex items-center gap-2">
-                            <span className="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{item.title}</span>
+                            <span className="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{titleOf(item)}</span>
                             {item.urgent && <StatusPill tone="red" pulse>{item.kind === 'callback' ? 'Dringend' : label}</StatusPill>}
                           </span>
                           <span className="block truncate text-xs text-gray-500">
@@ -582,6 +594,11 @@ export const Dashboard = () => {
                         <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">{e.title}</span>
                         {e.meta && <span className="block truncate text-xs text-gray-500">{e.meta}</span>}
                       </span>
+                      {e.customerId && (
+                        <button type="button" onClick={() => setBriefFor({ id: e.customerId!, when: `${e.title} · heute ${format(e.time, 'HH:mm')} Uhr` })} className="btn-secondary btn-sm shrink-0 self-center">
+                          <ClipboardList className="h-3.5 w-3.5" /> Vorbereitung
+                        </button>
+                      )}
                     </li>
                   );
                 })}
@@ -724,6 +741,7 @@ export const Dashboard = () => {
           </Card>
         </div>
       </div>
+      <CustomerBrief customerId={briefFor?.id || null} when={briefFor?.when} onClose={() => setBriefFor(null)} />
     </div>
   );
 };

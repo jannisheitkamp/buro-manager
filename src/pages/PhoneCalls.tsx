@@ -10,13 +10,17 @@ import { useStore } from '@/store/useStore';
 import { Modal } from '@/components/Modal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { Callback, Profile } from '@/types';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { displayName, useCustomerDirectory } from '@/components/customers/useCustomerDirectory';
 import { Avatar, Button, EmptyState, PageHeader, Segmented } from '@/components/ui';
 import { Dialer } from '@/components/calls/Dialer';
 import { HeroBars, HeroDivider, HeroNumber, HeroPanel, HeroStat, StatusPill } from '@/components/ui/hero';
 
 export const PhoneCalls = () => {
   const { user, profile } = useStore();
+  // Anrufer erkennen: Nummern mit den Kunden abgleichen, die ich sehen darf
+  const { findByPhone } = useCustomerDirectory();
+  const [callbackCustomerId, setCallbackCustomerId] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   type Tab = 'live' | 'tasks' | 'dialer' | 'history';
   const tabParam = searchParams.get('tab') as Tab | null;
@@ -125,7 +129,9 @@ export const PhoneCalls = () => {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleCreateTaskFromCall = (call: any) => {
-      setCustomerName(call.notes?.replace('Anrufer: ', '') || 'Unbekannt');
+      const known = findByPhone(call.caller_number);
+      setCustomerName(known.length === 1 ? displayName(known[0]) : call.notes?.replace('Anrufer: ', '') || 'Unbekannt');
+      setCallbackCustomerId(known.length === 1 ? known[0].id : null);
       setPhone(call.caller_number || '');
       setTopic('Verpasster Anruf');
       setIsModalOpen(true);
@@ -174,8 +180,10 @@ export const PhoneCalls = () => {
 
     setSubmitting(true);
     try {
+      const matched = findByPhone(phone);
       const { error } = await supabase.from('callbacks').insert({
         customer_name: customerName,
+        customer_id: callbackCustomerId || (matched.length === 1 ? matched[0].id : null),
         phone,
         topic,
         priority,
@@ -190,6 +198,7 @@ export const PhoneCalls = () => {
       fetchCallbacks();
       setIsModalOpen(false);
       setCustomerName('');
+      setCallbackCustomerId(null);
       setPhone('');
       setTopic('');
       setPriority('normal');
@@ -278,7 +287,18 @@ export const PhoneCalls = () => {
               follow_up_time: logStatus === 'wiedervorlage' ? (logFollowUpTime || null) : null
           });
           if (error) throw error;
-          toast.success('Anruf protokolliert!');
+          // Erkannter Kunde: Gespräch auch in seiner Kundenakte vermerken
+          const matched = findByPhone(logPhone);
+          if (matched.length === 1) {
+              const reach = ({ erreicht: 'erreicht', nicht_erreicht: 'nicht erreicht', mailbox: 'Mailbox', falsche_nummer: 'falsche Nummer' } as Record<string, string>)[logReachability] || logReachability;
+              const { error: noteError } = await supabase.from('customer_notes').insert({
+                  customer_id: matched[0].id,
+                  created_by: user.id,
+                  body: `Telefonat (${reach}): ${logNotes.trim() || 'ohne Notiz'}`,
+              });
+              if (noteError) console.error('Notiz in der Kundenakte fehlgeschlagen:', noteError);
+          }
+          toast.success(matched.length === 1 ? `Anruf protokolliert und bei ${displayName(matched[0])} vermerkt` : 'Anruf protokolliert!');
           setIsLogModalOpen(false);
           setLogCustomerName('');
           setLogPhone('');
@@ -444,6 +464,7 @@ export const PhoneCalls = () => {
               {filteredCalls.map((call) => {
                 const open = call.status === 'missed' && !isDone(call);
                 const caller = call.notes?.replace('Anrufer: ', '').replace(/ · erledigt$|^erledigt$|Rückruf erledigt/, '').trim();
+                const known = findByPhone(call.caller_number);
                 return (
                   <li key={call.id} className="group flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -451,8 +472,11 @@ export const PhoneCalls = () => {
                         {call.status === 'missed' ? <PhoneMissed className="h-4 w-4" /> : <PhoneIncoming className="h-4 w-4" />}
                       </span>
                       <div className="min-w-0">
-                        <p className="flex items-center gap-2">
-                          <a href={`tel:${(call.caller_number || '').replace(/\s/g, '')}`} className={cn('tabular text-[15px] font-semibold hover:underline', open ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400')}>{call.caller_number || 'Unbekannt'}</a>
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          {known.slice(0, 2).map((k) => (
+                            <Link key={k.id} to={`/customers?c=${k.id}`} className={cn('text-[15px] font-semibold hover:underline', open ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400')} title="Kundenakte öffnen">{displayName(k)}</Link>
+                          ))}
+                          <a href={`tel:${(call.caller_number || '').replace(/\s/g, '')}`} className={cn('tabular hover:underline', known.length ? 'text-sm text-gray-500' : cn('text-[15px] font-semibold', open ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'))}>{call.caller_number || 'Unbekannt'}</a>
                           {open && <StatusPill tone="red" pulse>Verpasst</StatusPill>}
                           {isDone(call) && <StatusPill tone="emerald">Erledigt</StatusPill>}
                         </p>
@@ -629,7 +653,7 @@ export const PhoneCalls = () => {
                                                   log.reachability === 'mailbox' ? 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300' :
                                                   'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300'
                                               )}>
-                                                  {({ erreicht: 'Erreicht', nicht_erreicht: 'Nicht erreicht', mailbox: 'Mailbox', falsche_nummer: 'Falsche Nummer' } as Record<string, string>)[log.reachability] || log.reachability}
+                                                  {({ erreicht: 'Erreicht', nicht_erreicht: 'Nicht erreicht', mailbox: 'Mailbox', falsche_nummer: 'Falsche Nummer', nachricht: 'Nachricht' } as Record<string, string>)[log.reachability] || log.reachability}
                                               </span>
                                               {log.reachability === 'erreicht' && log.reach_time && (
                                                   <div className="text-xs text-gray-500 mt-1 flex items-center gap-1">
@@ -689,6 +713,7 @@ export const PhoneCalls = () => {
                   <div>
                       <label className="field-label">Nummer</label>
                       <input type="text" value={logPhone} onChange={e => setLogPhone(e.target.value)} className="input" />
+                      {(() => { const m = findByPhone(logPhone); return m.length === 1 ? <p className="mt-1 text-xs text-brand-700 dark:text-brand-300">Kunde erkannt: {displayName(m[0])}, wird in der Kundenakte vermerkt</p> : null; })()}
                   </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -779,6 +804,7 @@ export const PhoneCalls = () => {
               placeholder="0171..."
               className="input"
             />
+            {(() => { const m = findByPhone(phone); return m.length === 1 ? <p className="mt-1 text-xs text-brand-700 dark:text-brand-300">Kunde erkannt: {displayName(m[0])}</p> : null; })()}
           </div>
 
           <div>
