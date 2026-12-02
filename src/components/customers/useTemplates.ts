@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
-import type { Template } from '@/lib/templates';
+import { STARTER_TEMPLATES, type Template } from '@/lib/templates';
 
 /** Eigene Vorlagen laden; fehlt die Tabelle noch, kommt eine leere Liste */
 export function useTemplates() {
@@ -18,4 +18,11 @@ export function useTemplates() {
     load();
   }, [load]);
   return { templates, loading, reload: load };
+}
+
+/** Die drei Beispielvorlagen für eine Person anlegen */
+export async function seedStarterTemplates(userId: string) {
+  const { error } = await supabase.from('message_templates').insert(STARTER_TEMPLATES.map((t) => ({ ...t, owner: userId })));
+  if (error) console.error('Beispielvorlagen konnten nicht angelegt werden:', error);
+  return !error;
 }
