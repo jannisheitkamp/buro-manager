@@ -21,6 +21,13 @@ import {
   type TrainingReport,
 } from '@/lib/training';
 
+/** PDF erstellen; scheitert es, gibt es eine Meldung statt eines stillen Klicks */
+const savePdf = (...args: Parameters<typeof exportTrainingPdf>) =>
+  exportTrainingPdf(...args).catch((e) => {
+    console.error('Berichtsheft-PDF fehlgeschlagen:', e);
+    toast.error('PDF konnte nicht erstellt werden. Bitte die Seite neu laden und noch einmal versuchen.');
+  });
+
 type Person = { id: string; full_name: string; boss_id: string | null; is_vocational_student: boolean | null; vocational_school_days?: { dayOfWeek: number; type: 'full' | 'half' }[] | null };
 const EMPTY: Record<SectionKey, string> = { company: '', training: '', school: '' };
 
@@ -161,7 +168,7 @@ function MyReports({ reports, names, reload }: { reports: TrainingReport[]; name
         </div>
 
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          {current && <Button variant="ghost" icon={FileDown} onClick={() => exportTrainingPdf([current], pdfOpts)}>PDF</Button>}
+          {current && <Button variant="ghost" icon={FileDown} onClick={() => savePdf([current], pdfOpts)}>PDF</Button>}
           {current?.status === 'submitted' && <Button variant="secondary" icon={Undo2} onClick={pull}>Zurückholen</Button>}
           {!locked && (
             <>
@@ -194,8 +201,8 @@ function MyReports({ reports, names, reload }: { reports: TrainingReport[]; name
         </ul>
         {reports.length > 0 && (
           <div className="space-y-2 border-t border-gray-100 p-3 dark:border-gray-700">
-            <Button size="sm" variant="secondary" icon={FileDown} className="w-full" disabled={!approved.length} onClick={() => exportTrainingPdf(approved, pdfOpts)}>Abgezeichnete als PDF</Button>
-            <Button size="sm" variant="ghost" icon={FileDown} className="w-full" onClick={() => exportTrainingPdf(reports, pdfOpts)}>Alle Wochen als PDF</Button>
+            <Button size="sm" variant="secondary" icon={FileDown} className="w-full" disabled={!approved.length} onClick={() => savePdf(approved, pdfOpts)}>Abgezeichnete als PDF</Button>
+            <Button size="sm" variant="ghost" icon={FileDown} className="w-full" onClick={() => savePdf(reports, pdfOpts)}>Alle Wochen als PDF</Button>
           </div>
         )}
       </aside>
@@ -276,8 +283,8 @@ function Review({ reports, trainees, names, reload }: { reports: TrainingReport[
             <select id="rv-who" value={who} onChange={(e) => setWho(e.target.value)} className="input text-sm">
               {trainees.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
             </select>
-            <Button size="sm" variant="secondary" icon={FileDown} disabled={!approved.length} onClick={() => exportTrainingPdf(approved, { name: names.get(who) || 'Azubi', firstWeek, names })}>Abgezeichnete als PDF</Button>
-            <Button size="sm" variant="ghost" icon={FileDown} disabled={!theirs.length} onClick={() => exportTrainingPdf(theirs, { name: names.get(who) || 'Azubi', firstWeek, names })}>Alle als PDF</Button>
+            <Button size="sm" variant="secondary" icon={FileDown} disabled={!approved.length} onClick={() => savePdf(approved, { name: names.get(who) || 'Azubi', firstWeek, names })}>Abgezeichnete als PDF</Button>
+            <Button size="sm" variant="ghost" icon={FileDown} disabled={!theirs.length} onClick={() => savePdf(theirs, { name: names.get(who) || 'Azubi', firstWeek, names })}>Alle als PDF</Button>
           </div>
         </div>
         <p className="px-5 pt-3 text-xs text-gray-500">
@@ -292,7 +299,7 @@ function Review({ reports, trainees, names, reload }: { reports: TrainingReport[
                 <span className="text-gray-700 dark:text-gray-200">{weekLabel(r.week_start)}</span>
                 <span className="flex items-center gap-2">
                   <StatusPill tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</StatusPill>
-                  <button type="button" className="btn-icon p-1.5" title="PDF" aria-label={`PDF ${weekLabel(r.week_start)}`} onClick={() => exportTrainingPdf([r], { name: names.get(who) || 'Azubi', firstWeek, names })}>
+                  <button type="button" className="btn-icon p-1.5" title="PDF" aria-label={`PDF ${weekLabel(r.week_start)}`} onClick={() => savePdf([r], { name: names.get(who) || 'Azubi', firstWeek, names })}>
                     <FileDown className="h-4 w-4" />
                   </button>
                 </span>

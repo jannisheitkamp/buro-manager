@@ -38,7 +38,8 @@ export default defineConfig({
           {
             urlPattern: ({ url }) => /\/assets\/(pdf\.worker|pdf-|html2pdf|html2canvas|jspdf)/.test(url.pathname),
             handler: 'CacheFirst',
-            options: { cacheName: 'pdf-libs', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+            // Nur echte Skripte speichern, nie eine HTML-Seite unter dem Namen eines Skripts
+            options: { cacheName: 'pdf-libs-v2', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [200] }, plugins: [{ cacheWillUpdate: async ({ response }) => (response.headers.get('content-type')?.includes('javascript') ? response : null) }] },
           },
         ],
         // Push-Nachrichten (siehe public/push-handler.js)
