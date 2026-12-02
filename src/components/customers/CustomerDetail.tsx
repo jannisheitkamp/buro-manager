@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { differenceInYears, format } from 'date-fns';
-import { Briefcase, Building2, Cake, FileDown, FileText, FileX2, GitMerge, Mail, MapPin, Pencil, Phone, Plus, Users } from 'lucide-react';
+import { Briefcase, Building2, Cake, FileDown, FileText, FileX2, GitMerge, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Users } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { StatusPill, Tag } from '@/components/ui/hero';
 import { ContractDocuments } from '@/components/ContractDocuments';
@@ -24,6 +24,7 @@ export function CustomerDetail({
   onEdit,
   onExisting,
   onCallback,
+  onMessage,
   onMerge,
 }: {
   row: CustomerRow;
@@ -38,6 +39,7 @@ export function CustomerDetail({
   onEdit: (c: Customer) => void;
   onExisting: (c: Customer, x: Existing | null) => void;
   onCallback: (c: Customer) => void;
+  onMessage: (c: Customer) => void;
   onMerge: (c: Customer) => void;
 }) {
   const c = r.customer;
@@ -123,6 +125,7 @@ export function CustomerDetail({
       {canEdit && <Button size="sm" variant="secondary" icon={Pencil} onClick={() => onEdit(c)}>Bearbeiten</Button>}
       {canEdit && <Button size="sm" variant="secondary" icon={Plus} onClick={() => onExisting(c, null)}>Bestandsvertrag</Button>}
       <Button size="sm" variant="secondary" icon={Phone} onClick={() => onCallback(c)}>Rückruf</Button>
+      <Button size="sm" variant="secondary" icon={MessageCircle} onClick={() => onMessage(c)}>Nachricht</Button>
       <Button size="sm" variant="secondary" icon={FileDown} loading={pdfBusy} onClick={pdf}>PDF</Button>
       {isAdmin && <Button size="sm" variant="ghost" icon={GitMerge} onClick={() => onMerge(c)}>Zusammenführen</Button>}
     </div>
@@ -150,7 +153,7 @@ export function CustomerDetail({
 
   {/* Verträge */}
   {r.entries.length > 0 && (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs text-gray-500 [&>th]:pb-2 [&>th]:font-medium">

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { Download, FileDown, Phone, Search, ShieldAlert } from 'lucide-react';
+import { Download, FileDown, MessageCircle, Phone, Search, ShieldAlert } from 'lucide-react';
 import { Button, EmptyState } from '@/components/ui';
 import { StatusPill } from '@/components/ui/hero';
 import { csvText, downloadCsv } from '@/utils/csv';
@@ -15,11 +15,14 @@ export function GapOverview({
   people,
   onOpen,
   onCallbacks,
+  onMessage,
 }: {
   rows: CustomerRow[];
   people: Person[];
   onOpen: (id: string) => void;
   onCallbacks: (customers: Customer[], topic: string) => void;
+  /** Nachricht aus einer Vorlage; gap ist der gewählte Lückenfilter */
+  onMessage: (rows: CustomerRow[], gap: string) => void;
 }) {
   const [gap, setGap] = useState('');
   const [owner, setOwner] = useState('');
@@ -147,6 +150,7 @@ export function GapOverview({
           <Button size="sm" icon={Phone} disabled={chosen.length === 0} onClick={() => onCallbacks(chosen.map((r) => r.customer), gap ? `Lücke ${gap} besprechen` : 'Fehlende Absicherung besprechen')}>
             {chosen.length ? `${chosen.length} Rückruf${chosen.length > 1 ? 'e' : ''}` : 'Rückrufe'}
           </Button>
+          <Button size="sm" variant="secondary" icon={MessageCircle} disabled={chosen.length === 0} onClick={() => onMessage(chosen, gap)}>Nachricht</Button>
           <Button size="sm" variant="secondary" icon={Download} onClick={exportCsv} disabled={visible.length === 0}>CSV</Button>
           <Button size="sm" variant="secondary" icon={FileDown} onClick={exportPdf} disabled={visible.length === 0}>PDF</Button>
         </div>

@@ -20,6 +20,8 @@ import { MergeModal } from '@/components/customers/MergeModal';
 import { CustomerDetail } from '@/components/customers/CustomerDetail';
 import { GapOverview } from '@/components/customers/GapOverview';
 import { CustomerImportModal } from '@/components/customers/CustomerImportModal';
+import { TemplateLibrary } from '@/components/customers/TemplateLibrary';
+import { SendTemplateModal, type SendTarget } from '@/components/customers/SendTemplateModal';
 import {
   BIRTHDAY_DAYS,
   entryName,
@@ -42,6 +44,15 @@ import { cn } from '@/utils/cn';
 
 export type { Customer } from '@/components/customers/shared';
 
+/** Platzhalterwerte einer Frist für Vorlagen */
+const deadlineVars = (d: Deadline<DeadlineEntry>) => ({
+  Vertrag: product(d.entry),
+  Versicherer: d.entry.existing?.insurer || null,
+  Scheinnummer: d.entry.policy_number,
+  Ablauf: format(d.renewal, 'dd.MM.yyyy'),
+  Frist: format(d.deadline, 'dd.MM.yyyy'),
+});
+
 export const Customers = () => {
   const { user, profile } = useStore();
   const isAdmin = profile?.roles?.includes('admin');
@@ -54,7 +65,14 @@ export const Customers = () => {
   const [teamScope, setScope] = useState<'mine' | 'team'>('mine');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [view, setView] = useState<'akte' | 'gaps'>('akte');
+  const [view, setView] = useState<'akte' | 'gaps' | 'vorlagen'>(() => (searchParams.get('view') === 'vorlagen' ? 'vorlagen' : searchParams.get('view') === 'gaps' ? 'gaps' : 'akte'));
+  // Link wie /customers?view=vorlagen schaltet die Ansicht um
+  useEffect(() => {
+    const v = searchParams.get('view');
+    if (v === 'vorlagen' || v === 'gaps') setView(v);
+  }, [searchParams]);
+  // Empfänger für eine Nachricht aus einer Vorlage
+  const [sendTo, setSendTo] = useState<SendTarget[] | null>(null);
   // Kunden, die per Update-Link neue Daten geschickt haben
   const [pendingUpdates, setPendingUpdates] = useState<string[]>([]);
   // Fristenliste standardmäßig eingeklappt, Zustand merkt sich der Browser
@@ -403,6 +421,14 @@ export const Customers = () => {
                   </div>
                   <div className="flex items-center gap-1.5 self-end sm:self-auto">
                     <Button size="sm" icon={Phone} loading={busy === d.key} onClick={() => createDeadlineCallback(d)}>Rückruf anlegen</Button>
+                    {(() => {
+                      const c = customers.find((x) => x.id === d.entry.customer_id);
+                      return c ? (
+                        <button type="button" onClick={() => setSendTo([{ customer: c, extra: deadlineVars(d) }])} className="btn-icon p-1.5" title="Nachricht aus Vorlage" aria-label={`Nachricht an ${fullName(c)}`}>
+                          <MessageCircle className="h-4 w-4" />
+                        </button>
+                      ) : null;
+                    })()}
                     <button type="button" onClick={() => dismiss(d)} disabled={busy === d.key} className="btn-icon p-1.5" title="Ausblenden" aria-label="Frist ausblenden">
                       <EyeOff className="h-4 w-4" />
                     </button>
@@ -476,10 +502,11 @@ export const Customers = () => {
             <h2 id="customers-title" className="sr-only">Kundenakte</h2>
             <Segmented
               value={view}
-              onChange={(v) => setView(v as 'akte' | 'gaps')}
+              onChange={(v) => setView(v as 'akte' | 'gaps' | 'vorlagen')}
               options={[
                 { value: 'akte', label: `Kundenakte · ${visible.length}` },
                 { value: 'gaps', label: `Lücken · ${withGaps.length}` },
+                { value: 'vorlagen', label: 'Vorlagen' },
               ]}
             />
           </div>
@@ -492,7 +519,15 @@ export const Customers = () => {
         </div>
 
         {view === 'gaps' ? (
-          <GapOverview rows={rows} people={people} onOpen={openCustomer} onCallbacks={(list, topic) => setCallbackFor({ customers: list, topic })} />
+          <GapOverview
+            rows={rows}
+            people={people}
+            onOpen={openCustomer}
+            onCallbacks={(list, topic) => setCallbackFor({ customers: list, topic })}
+            onMessage={(list, gap) => setSendTo(list.map((r) => ({ customer: r.customer, extra: { Lücke: gap || r.gaps.join(', ') } })))}
+          />
+        ) : view === 'vorlagen' ? (
+          <TemplateLibrary />
         ) : visible.length === 0 ? (
           <EmptyState
             icon={Users}
@@ -557,6 +592,7 @@ export const Customers = () => {
                       onEdit={setEditing}
                       onExisting={(customer, contract) => setExistingFor({ customer, contract })}
                       onCallback={(customer) => setCallbackFor({ customers: [customer], topic: '' })}
+                      onMessage={(customer) => setSendTo([{ customer, extra: { Lücke: r.gaps.join(', ') } }])}
                       onMerge={setMergeFor}
                     />
                   )}
@@ -611,6 +647,7 @@ export const Customers = () => {
           }}
         />
       )}
+      <SendTemplateModal targets={sendTo} onClose={() => setSendTo(null)} />
       <CustomerImportModal
         isOpen={importOpen}
         customers={customers}
