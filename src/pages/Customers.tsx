@@ -22,6 +22,7 @@ import { GapOverview } from '@/components/customers/GapOverview';
 import { CustomerImportModal } from '@/components/customers/CustomerImportModal';
 import { TemplateLibrary } from '@/components/customers/TemplateLibrary';
 import { SendTemplateModal, type SendTarget } from '@/components/customers/SendTemplateModal';
+import { niceList, niceName, OWN_INSURER } from '@/lib/templates';
 import {
   BIRTHDAY_DAYS,
   entryName,
@@ -46,8 +47,9 @@ export type { Customer } from '@/components/customers/shared';
 
 /** Platzhalterwerte einer Frist für Vorlagen */
 const deadlineVars = (d: Deadline<DeadlineEntry>) => ({
-  Vertrag: product(d.entry),
-  Versicherer: d.entry.existing?.insurer || null,
+  Vertrag: niceName(product(d.entry)),
+  // Eigene Verträge aus der Produktion laufen bei der Nürnberger, Bestandsverträge bei ihrer Gesellschaft
+  Versicherer: d.entry.existing ? d.entry.existing.insurer : OWN_INSURER,
   Scheinnummer: d.entry.policy_number,
   Ablauf: format(d.renewal, 'dd.MM.yyyy'),
   Frist: format(d.deadline, 'dd.MM.yyyy'),
@@ -524,7 +526,8 @@ export const Customers = () => {
             people={people}
             onOpen={openCustomer}
             onCallbacks={(list, topic) => setCallbackFor({ customers: list, topic })}
-            onMessage={(list, gap) => setSendTo(list.map((r) => ({ customer: r.customer, extra: { Lücke: gap || r.gaps.join(', ') } })))}
+            // Ohne Filter nur die zwei wichtigsten Lücken nennen (Liste ist nach Regel-Reihenfolge sortiert)
+            onMessage={(list, gap) => setSendTo(list.map((r) => ({ customer: r.customer, extra: { Lücke: niceList(gap ? [gap] : r.gaps.slice(0, 2)) } })))}
           />
         ) : view === 'vorlagen' ? (
           <TemplateLibrary />
@@ -592,7 +595,7 @@ export const Customers = () => {
                       onEdit={setEditing}
                       onExisting={(customer, contract) => setExistingFor({ customer, contract })}
                       onCallback={(customer) => setCallbackFor({ customers: [customer], topic: '' })}
-                      onMessage={(customer) => setSendTo([{ customer, extra: { Lücke: r.gaps.join(', ') } }])}
+                      onMessage={(customer) => setSendTo([{ customer, extra: { Lücke: niceList(r.gaps.slice(0, 2)) } }])}
                       onMerge={setMergeFor}
                     />
                   )}

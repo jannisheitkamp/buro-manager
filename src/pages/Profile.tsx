@@ -23,6 +23,7 @@ export const ProfilePage = () => {
     const [agencyNumber, setAgencyNumber] = useState(''); 
     const [phoneExtension, setPhoneExtension] = useState('');
     const [address, setAddress] = useState(''); // New: Address
+    const [bookingUrl, setBookingUrl] = useState('');
     const [webhookSecret, setWebhookSecret] = useState(''); // New: Webhook Secret
     const [monthlyGoal, setMonthlyGoal] = useState<number>(10000); // New: Monthly Goal (Default 10k)
     const [yearlyGoal, setYearlyGoal] = useState<number>(120000); // New: Yearly Goal (Default 120k)
@@ -47,6 +48,7 @@ export const ProfilePage = () => {
             setAgencyNumber(profile.agency_number || ''); 
             setPhoneExtension(profile.phone_extension || '');
             setAddress(profile.address || ''); // Load
+            setBookingUrl(profile.booking_url || '');
             getMyWebhookSecret(profile.id).then(setWebhookSecret);
             setMonthlyGoal(profile.monthly_goal || 10000); // Load
             setYearlyGoal(profile.yearly_goal || (profile.monthly_goal ? profile.monthly_goal * 12 : 120000)); // Load or calc
@@ -155,6 +157,7 @@ export const ProfilePage = () => {
                     agency_number: agencyNumber,
                     phone_extension: phoneExtension,
                     address: address, // Save
+                    booking_url: bookingUrl.trim() || null,
                     monthly_goal: monthlyGoal, // Save
                     yearly_goal: yearlyGoal, // Save
                     // Jahresurlaub legt nur ein Admin fest (die Datenbank ignoriert es sonst ohnehin)
@@ -387,6 +390,18 @@ export const ProfilePage = () => {
                                 />
                             </div>
 
+                            <div>
+                                <label htmlFor="booking-url" className="block text-xs font-bold text-gray-500 mb-1.5">Terminbuchungslink (z. B. Calendly)</label>
+                                <input
+                                    id="booking-url"
+                                    type="url"
+                                    value={bookingUrl}
+                                    onChange={e => setBookingUrl(e.target.value)}
+                                    placeholder="https://calendly.com/dein-name"
+                                    className="w-full rounded-xl bg-gray-50 dark:bg-gray-900 border-transparent focus:bg-white focus:ring-2 focus:ring-indigo-500/20 px-4 py-2.5 text-sm transition-all"
+                                />
+                                <p className="text-[10px] text-gray-400 mt-1">Optional. Vorlagen mit {'{Termin}'} fügen den Link ein, damit Kunden selbst einen Termin buchen.</p>
+                            </div>
                             <div>
                                 <label className="block text-xs font-bold text-gray-500 mb-1.5">Jahresziel (Bewertungssumme)</label>
                                 <div className="relative">
