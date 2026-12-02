@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useTemplates } from './useTemplates';
+import { seedStarterTemplates, useTemplates } from './useTemplates';
 import { FileText, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Modal } from '@/components/Modal';
@@ -7,7 +7,7 @@ import { ConfirmModal } from '@/components/ConfirmModal';
 import { Button, EmptyState, Field, Spinner } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
-import { customerVars, PLACEHOLDERS, renderTemplate, STARTER_TEMPLATES, unknownVars, type Template } from '@/lib/templates';
+import { customerVars, PLACEHOLDERS, renderTemplate, unknownVars, type Template } from '@/lib/templates';
 
 const EXAMPLE = { first_name: 'Greta', last_name: 'Roth', contact_person: null };
 const EXAMPLE_EXTRA = { Lücke: 'Hausratversicherung und Unfallversicherung', Vertrag: 'Kfz-Versicherung', Versicherer: 'Nürnberger Versicherung', Scheinnummer: 'KF-4711', Ablauf: '01.01.2027', Frist: '30.11.2026' };
@@ -23,9 +23,9 @@ export function TemplateLibrary() {
   const seed = async () => {
     if (!user) return;
     setSeeding(true);
-    const { error } = await supabase.from('message_templates').insert(STARTER_TEMPLATES.map((t) => ({ ...t, owner: user.id })));
+    const ok = await seedStarterTemplates(user.id);
     setSeeding(false);
-    if (error) toast.error('Startvorlagen konnten nicht angelegt werden.');
+    if (!ok) toast.error('Beispielvorlagen konnten nicht angelegt werden.');
     else reload();
   };
 

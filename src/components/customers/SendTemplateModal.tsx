@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, FileDown, Mail, MessageCircle } from 'lucide-react';
+import { Check, FileDown, Mail, MessageCircle, PenLine, Sparkles } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Modal } from '@/components/Modal';
 import { Button, Field, Segmented } from '@/components/ui';
@@ -9,7 +8,7 @@ import { useStore } from '@/store/useStore';
 import { CHANNELS, customerVars, messageLinks, missingVars, renderTemplate, type Channel, type Vars } from '@/lib/templates';
 import { exportLettersPdf, type Sender } from '@/lib/letters';
 import { cn } from '@/utils/cn';
-import { useTemplates } from './useTemplates';
+import { seedStarterTemplates, useTemplates } from './useTemplates';
 import { fullName, waNumber, type Customer } from './shared';
 
 export type SendTarget = { customer: Customer; extra?: Vars };
@@ -36,7 +35,7 @@ const readSender = (fallback: string, address: string): Sender => {
 const placeOf = (address: string) => address.match(/\d{5}\s+([^,\n]+)/)?.[1]?.trim() || '';
 
 /** Nachricht aus einer Vorlage an einen oder mehrere Kunden: WhatsApp, E-Mail oder Brief */
-export function SendTemplateModal({ targets, onClose, onDone }: { targets: SendTarget[] | null; onClose: () => void; onDone?: () => void }) {
+export function SendTemplateModal({ targets, onClose, onDone, onManage }: { targets: SendTarget[] | null; onClose: () => void; onDone?: () => void; /** Zur Vorlagen-Verwaltung wechseln */ onManage?: () => void }) {
   const n = targets?.length || 0;
   return (
     <Modal
@@ -46,14 +45,23 @@ export function SendTemplateModal({ targets, onClose, onDone }: { targets: SendT
       description={n === 1 && targets ? fullName(targets[0].customer) : 'Pro Kunde ein Klick: WhatsApp oder Mail öffnet sich mit fertigem Text.'}
       size="2xl"
     >
-      {targets && n > 0 && <SendForm targets={targets} onClose={onClose} onDone={onDone} />}
+      {targets && n > 0 && <SendForm targets={targets} onClose={onClose} onDone={onDone} onManage={onManage} />}
     </Modal>
   );
 }
 
-function SendForm({ targets, onClose, onDone }: { targets: SendTarget[]; onClose: () => void; onDone?: () => void }) {
+function SendForm({ targets, onClose, onDone, onManage }: { targets: SendTarget[]; onClose: () => void; onDone?: () => void; onManage?: () => void }) {
   const { user, profile } = useStore();
-  const { templates, loading } = useTemplates();
+  const { templates, loading, reload } = useTemplates();
+  const [seeding, setSeeding] = useState(false);
+  const seed = async () => {
+    if (!user) return;
+    setSeeding(true);
+    const ok = await seedStarterTemplates(user.id);
+    setSeeding(false);
+    if (!ok) toast.error('Beispielvorlagen konnten nicht angelegt werden.');
+    else reload();
+  };
   const [templateId, setTemplateId] = useState('');
   const [channel, setChannel] = useState<Channel>('whatsapp');
   const [subject, setSubject] = useState('');
@@ -145,7 +153,13 @@ function SendForm({ targets, onClose, onDone }: { targets: SendTarget[]; onClose
               {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           ) : (
-            <p className="input text-sm text-gray-500">Noch keine Vorlage. <Link to="/customers?view=vorlagen" onClick={onClose} className="font-medium text-brand-700 hover:underline dark:text-brand-300">Vorlagen anlegen</Link></p>
+            <div className="rounded-xl border border-dashed border-gray-300 p-3 dark:border-gray-600">
+              <p className="text-sm text-gray-600 dark:text-gray-300">Du hast noch keine Vorlagen. Übernimm die Beispiele oder schreib unten einfach einen eigenen Text.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" icon={Sparkles} loading={seeding} onClick={seed}>Beispielvorlagen übernehmen</Button>
+                {onManage && <Button size="sm" variant="secondary" icon={PenLine} onClick={onManage}>Eigene Vorlage anlegen</Button>}
+              </div>
+            </div>
           )}
         </Field>
         <Segmented value={channel} onChange={setChannel} options={CHANNELS.map((c) => ({ value: c.id, label: c.label }))} />

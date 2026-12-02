@@ -650,7 +650,15 @@ export const Customers = () => {
           }}
         />
       )}
-      <SendTemplateModal targets={sendTo} onClose={() => setSendTo(null)} />
+      <SendTemplateModal
+        targets={sendTo}
+        onClose={() => setSendTo(null)}
+        onManage={() => {
+          setSendTo(null);
+          setView('vorlagen');
+          document.getElementById('customers-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+      />
       <CustomerImportModal
         isOpen={importOpen}
         customers={customers}
