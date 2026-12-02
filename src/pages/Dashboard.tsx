@@ -62,6 +62,8 @@ type Stats = {
   yearCommission: number;
   monthlyGoal: number;
   yearlyGoal: number;
+  /** Lebenswerte je Monat des laufenden Jahres (Index 0 = Januar) */
+  lvByMonth: number[];
 };
 
 /* ------------------------------------------------------------------ */
@@ -86,6 +88,71 @@ const ABSENCE_LABEL: Record<string, string> = {
   seminar: 'Seminar',
   school: 'Berufsschule',
   other: 'Abwesend',
+};
+
+/* ------------------------------------------------------------------ */
+/* Zielverlauf                                                         */
+/* ------------------------------------------------------------------ */
+
+/** Lebenswerte je Monat als Balken, Monatsziel als gestrichelte Linie */
+const GoalTrend = ({ lvByMonth, goal, today }: { lvByMonth: number[]; goal: number; today: Date }) => {
+  const current = today.getMonth();
+  const months = lvByMonth.map((lv, i) => ({ i, lv, label: format(new Date(today.getFullYear(), i, 1), 'MMM', { locale: de }).replace('.', ''), future: i > current }));
+  const max = Math.max(goal, ...lvByMonth) * 1.12 || 1;
+  const hit = months.filter((m) => !m.future && goal > 0 && m.lv >= goal).length;
+  const goalY = goal ? (goal / max) * 100 : null;
+  return (
+    <Card>
+      <CardHeader
+        title={`Monatsverlauf ${today.getFullYear()}`}
+        description={goal ? `Ziel ${num.format(goal)} LW pro Monat · in ${hit} von ${current + 1} Monaten erreicht` : 'Lebenswerte je Monat'}
+        action={<Link to="/production" className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">Produktion</Link>}
+      />
+      <div className="relative mt-2 h-44" role="img" aria-label={`Lebenswerte je Monat ${today.getFullYear()}, Monatsziel ${num.format(goal)}`}>
+        {/* Ziellinie */}
+        {goalY !== null && (
+          <div className="pointer-events-none absolute left-0 right-9 z-10 border-t-2 border-dashed border-amber-400" style={{ bottom: `calc(1.25rem + (100% - 1.25rem) * ${goalY / 100})` }}>
+            <span className="absolute -right-9 top-0 -translate-y-1/2 pl-1.5 text-2xs font-semibold text-amber-700 dark:text-amber-300">Ziel</span>
+          </div>
+        )}
+        <div className="absolute inset-y-0 left-0 right-9 grid grid-cols-12 items-end gap-1 sm:gap-2">
+          {months.map((m) => {
+            const pct = goal ? Math.round((m.lv / goal) * 100) : null;
+            return (
+              <div key={m.i} className="group relative flex h-full flex-col justify-end" aria-hidden>
+                <div className="relative flex-1">
+                  <div
+                    className={cn(
+                      'absolute inset-x-0 bottom-0 rounded-t transition-colors',
+                      m.future ? 'h-px bg-gray-200 dark:bg-gray-700' : 'bg-brand-600 group-hover:bg-brand-700 dark:bg-brand-400 dark:group-hover:bg-brand-300',
+                    )}
+                    style={m.future ? undefined : { height: `max(${(m.lv / max) * 100}%, 2px)` }}
+                  >
+                    {!m.future && (
+                      <div className={cn('pointer-events-none absolute bottom-full z-20 mb-1.5 hidden whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs shadow-lg group-hover:block dark:border-gray-700 dark:bg-gray-800', m.i < 2 ? 'left-0' : m.i > 9 ? 'right-0' : 'left-1/2 -translate-x-1/2')}>
+                        <span className="block font-semibold text-gray-900 dark:text-white">{format(new Date(today.getFullYear(), m.i, 1), 'MMMM', { locale: de })}</span>
+                        <span className="tabular block text-gray-600 dark:text-gray-300">{num.format(m.lv)} LW{pct !== null && ` · ${pct} % vom Ziel`}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <span className={cn('mt-1.5 h-3.5 text-center text-2xs', m.i === current ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-500')}>{m.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <table className="sr-only">
+        <caption>Lebenswerte je Monat {today.getFullYear()}</caption>
+        <thead><tr><th>Monat</th><th>Lebenswerte</th><th>Anteil am Monatsziel</th></tr></thead>
+        <tbody>
+          {months.filter((m) => !m.future).map((m) => (
+            <tr key={m.i}><td>{format(new Date(today.getFullYear(), m.i, 1), 'MMMM', { locale: de })}</td><td>{num.format(m.lv)}</td><td>{goal ? `${Math.round((m.lv / goal) * 100)} %` : '–'}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
 };
 
 /* ------------------------------------------------------------------ */
@@ -176,7 +243,7 @@ export const Dashboard = () => {
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [parcelCount, setParcelCount] = useState({ mine: 0, all: 0 });
-  const [stats, setStats] = useState<Stats>({ monthLv: 0, monthCommission: 0, yearLv: 0, yearCommission: 0, monthlyGoal: 10000, yearlyGoal: 120000 });
+  const [stats, setStats] = useState<Stats>({ monthLv: 0, monthCommission: 0, yearLv: 0, yearCommission: 0, monthlyGoal: 10000, yearlyGoal: 120000, lvByMonth: Array(12).fill(0) });
   const [openScript, setOpenScript] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -300,6 +367,7 @@ export const Dashboard = () => {
         yearCommission: sum(prod, 'commission_amount'),
         monthlyGoal,
         yearlyGoal: Number(me?.yearly_goal) || monthlyGoal * 12,
+        lvByMonth,
       });
     } catch (e) {
       console.error('Übersicht konnte nicht geladen werden:', e);
@@ -487,6 +555,8 @@ export const Dashboard = () => {
               </ul>
             )}
           </Card>
+
+          <GoalTrend lvByMonth={stats.lvByMonth} goal={stats.monthlyGoal} today={today} />
 
           {/* Termine heute */}
           <Card>
