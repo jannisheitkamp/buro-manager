@@ -195,16 +195,16 @@ export const Polls = () => {
           <HeroPanel aria-label="Umfragen im Überblick">
             <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
               <div>
-                <p className="text-sm text-brand-200">Wartet auf deine Stimme</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Wartet auf deine Stimme</p>
                 <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-                  <CountUp value={notVoted.length} className={notVoted.length ? 'text-7xl text-amber-300 sm:text-8xl' : 'text-7xl sm:text-8xl'} />
-                  <span className="ml-2 text-3xl text-brand-200 sm:text-4xl">{notVoted.length === 1 ? 'Umfrage' : 'Umfragen'}</span>
+                  <CountUp value={notVoted.length} className={notVoted.length ? 'text-7xl text-brand-600 dark:text-brand-400 sm:text-8xl' : 'text-5xl sm:text-6xl'} />
+                  <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{notVoted.length === 1 ? 'Umfrage' : 'Umfragen'}</span>
                 </p>
-                <p className="mt-4 text-sm text-brand-100">{notVoted.length ? `Zuerst: „${notVoted[0].question}“` : 'Du hast überall abgestimmt.'}</p>
+                <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">{notVoted.length ? `Zuerst: „${notVoted[0].question}“` : 'Du hast überall abgestimmt.'}</p>
               </div>
               <dl className="flex gap-8">
-                <div><dt className="text-xs text-brand-200">Laufend</dt><dd className="tabular font-display text-3xl font-semibold">{open.length}</dd></div>
-                <div><dt className="text-xs text-brand-200">Stimmen gesamt</dt><dd className="tabular font-display text-3xl font-semibold">{votes}</dd></div>
+                <div><dt className="text-xs text-gray-500 dark:text-gray-400">Laufend</dt><dd className="tabular font-display text-3xl font-semibold">{open.length}</dd></div>
+                <div><dt className="text-xs text-gray-500 dark:text-gray-400">Stimmen gesamt</dt><dd className="tabular font-display text-3xl font-semibold">{votes}</dd></div>
               </dl>
             </div>
           </HeroPanel>
@@ -231,7 +231,7 @@ export const Polls = () => {
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: index * 0.05 }}
-                        className={cn('card group relative flex flex-col overflow-hidden p-6', !userVote && poll.is_active && 'ring-2 ring-amber-300/70')}
+                        className={cn('card group relative flex flex-col overflow-hidden p-6', !userVote && poll.is_active && 'ring-2 ring-brand-500/60')}
                     >
 
                         <div className="flex justify-between items-start mb-6 relative z-10">

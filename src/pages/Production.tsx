@@ -843,7 +843,7 @@ export const Production = () => {
                                 <span className="tabular ml-2 text-sm font-normal text-gray-400">{filteredEntries.length}</span>
                             </h2>
                             {onlyCourtage && (
-                                <button type="button" onClick={() => setOnlyCourtage(false)} className="chip bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-200">
+                                <button type="button" onClick={() => setOnlyCourtage(false)} className="chip bg-amber-100 text-amber-800 hover:bg-brand-700 dark:bg-amber-900/40 dark:text-amber-200">
                                     Offene Courtage {courtageYearSel} <X className="h-3 w-3" />
                                 </button>
                             )}

@@ -43,14 +43,14 @@ export const ProductionHero = ({
     <HeroPanel aria-label={`Produktion ${periodLabel}`}>
       <div className="grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_18rem]">
         <div>
-          <p className="text-sm text-brand-200">Provision {periodLabel}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Provision {periodLabel}</p>
           <p className="tabular mt-2 font-display font-semibold leading-[0.9] tracking-tight" aria-label={`${eur.format(totalCommission)} Euro`}>
-            <span className="text-6xl sm:text-7xl">{euros}</span>
-            <span className="text-3xl text-brand-200 sm:text-4xl">,{cents} €</span>
+            <span className="text-5xl sm:text-6xl">{euros}</span>
+            <span className="text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">,{cents} €</span>
           </p>
-          <p className="mt-4 text-sm text-brand-100/80">
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
             {contractCount} {contractCount === 1 ? 'Vertrag' : 'Verträge'}
-            {cancelledCount > 0 && <span className="text-brand-200/70">, dazu {cancelledCount} storniert</span>}
+            {cancelledCount > 0 && <span className="text-gray-400">, dazu {cancelledCount} storniert</span>}
           </p>
         </div>
 
@@ -58,11 +58,11 @@ export const ProductionHero = ({
           {goalPct !== null ? (
             <>
               <GoalGauge pct={goalPct} expected={goalExpected} caption="vom Jahresziel" />
-              <p className="tabular mt-4 font-display text-2xl font-semibold text-amber-300">
-                {num.format(shownLv)} <span className="font-sans text-sm font-normal text-brand-200">von {num.format(lifeValuesGoal)} LW</span>
+              <p className="tabular mt-4 font-display text-2xl font-semibold text-brand-600 dark:text-brand-400">
+                {num.format(shownLv)} <span className="font-sans text-sm font-normal text-gray-500 dark:text-gray-400">von {num.format(lifeValuesGoal)} LW</span>
               </p>
               {goalExpected !== null && goalPct < 100 && (
-                <p className="mt-1 text-xs text-brand-200">
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   {behind
                     ? <>Für heute wären {Math.round(goalExpected * 100)} % fällig</>
                     : <>Vor dem Plan, Soll heute {Math.round(goalExpected * 100)} %</>}
@@ -71,29 +71,29 @@ export const ProductionHero = ({
             </>
           ) : (
             <>
-              <p className="text-sm text-brand-200">Lebenswerte</p>
-              <p className="tabular mt-1 font-display text-5xl font-semibold text-amber-300">{num.format(shownLv)}</p>
-              <p className="mt-2 text-xs text-brand-200/70">Kein Jahresziel für diese Auswahl</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Lebenswerte</p>
+              <p className="tabular mt-1 font-display text-5xl font-semibold text-brand-600 dark:text-brand-400">{num.format(shownLv)}</p>
+              <p className="mt-2 text-xs text-gray-400">Kein Jahresziel für diese Auswahl</p>
             </>
           )}
-          {lifeValuesNote && <p className="mt-1 text-xs text-brand-200/70">{lifeValuesNote}</p>}
+          {lifeValuesNote && <p className="mt-1 text-xs text-gray-400">{lifeValuesNote}</p>}
         </div>
       </div>
 
       {forecast && <Forecast forecast={forecast} lifeValues={totalLifeValues} goal={lifeValuesGoal} />}
 
       {/* Monatsverlauf */}
-      <div className="border-t border-white/10 px-6 pb-5 pt-4 sm:px-8">
+      <div className="border-t border-gray-200 dark:border-white/10 px-6 pb-5 pt-4 sm:px-8">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <p className="text-xs text-brand-200">Verlauf nach Einreichung</p>
-          <div className="flex gap-0.5 rounded-lg bg-white/5 p-0.5" role="group" aria-label="Wert im Verlauf">
+          <p className="text-xs text-gray-500 dark:text-gray-400">Verlauf nach Einreichung</p>
+          <div className="flex gap-0.5 rounded-lg bg-gray-100 dark:bg-white/5 p-0.5" role="group" aria-label="Wert im Verlauf">
             {([['commission', 'Provision'], ['lifeValues', 'Lebenswerte']] as const).map(([v, label]) => (
               <button
                 key={v}
                 type="button"
                 aria-pressed={mode === v}
                 onClick={() => setMode(v)}
-                className={cn('rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300', mode === v ? 'bg-white text-brand-900' : 'text-brand-100 hover:text-white')}
+                className={cn('rounded-md px-2.5 py-1 text-xs font-medium transition-colors', mode === v ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white')}
               >
                 {label}
               </button>
@@ -112,22 +112,22 @@ export const ProductionHero = ({
                     className={cn(
                       'relative block w-full rounded-t-[4px] motion-safe:transition-[height] motion-safe:duration-700 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]',
                       m.current
-                        ? 'bg-gradient-to-t from-amber-500 to-amber-300 shadow-[0_0_28px_rgba(242,165,65,0.55)]'
-                        : m.future ? 'bg-white/10' : 'bg-brand-300/75 group-hover:bg-brand-200',
+                        ? 'bg-brand-600 '
+                        : m.future ? 'bg-gray-100 dark:bg-white/5' : 'bg-gray-300 group-hover:bg-gray-400 dark:bg-gray-600',
                     )}
                     style={{ height: mounted ? height : '2px', transitionDelay: `${i * 45}ms` }}
                   >
                     <span
                       className={cn(
                         'tabular pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md px-1.5 py-0.5 text-2xs font-semibold shadow',
-                        m.current && v > 0 ? 'block bg-amber-300 text-brand-950' : 'hidden bg-white text-brand-900 group-hover:block',
+                        m.current && v > 0 ? 'block text-brand-600 dark:text-brand-400' : 'hidden bg-gray-900 text-white group-hover:block',
                       )}
                     >
                       {label}
                     </span>
                   </span>
                 </span>
-                <span className={cn('mt-1.5 text-center text-2xs', m.current ? 'font-semibold text-amber-300' : 'text-brand-200/80')}>{m.label}</span>
+                <span className={cn('mt-1.5 text-center text-2xs', m.current ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-gray-400')}>{m.label}</span>
                 <span className="sr-only">{label}</span>
               </li>
             );
@@ -146,30 +146,30 @@ const Forecast = ({ forecast, lifeValues, goal }: { forecast: NonNullable<Props[
   const reached = goal > 0 && missing === 0;
   const onTrack = pct !== null && pct >= 100;
   return (
-    <div className="border-t border-white/10 px-6 py-4 sm:px-8">
-      <p className="text-xs text-brand-200">Hochrechnung bis 31.12., wenn es so weiterläuft</p>
+    <div className="border-t border-gray-200 dark:border-white/10 px-6 py-4 sm:px-8">
+      <p className="text-xs text-gray-500 dark:text-gray-400">Hochrechnung bis 31.12., wenn es so weiterläuft</p>
       <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
         <div>
-          <dt className="text-2xs uppercase tracking-wide text-brand-200/80">Provision</dt>
-          <dd className="tabular font-display text-xl font-semibold text-white">{eur0.format(forecast.commission)}</dd>
+          <dt className="text-2xs uppercase tracking-wide text-gray-400">Provision</dt>
+          <dd className="tabular font-display text-xl font-semibold text-gray-900 dark:text-white">{eur0.format(forecast.commission)}</dd>
         </div>
         <div>
-          <dt className="text-2xs uppercase tracking-wide text-brand-200/80">Lebenswerte</dt>
-          <dd className="tabular font-display text-xl font-semibold text-white">{num.format(forecast.lifeValues)}</dd>
+          <dt className="text-2xs uppercase tracking-wide text-gray-400">Lebenswerte</dt>
+          <dd className="tabular font-display text-xl font-semibold text-gray-900 dark:text-white">{num.format(forecast.lifeValues)}</dd>
         </div>
         {pct !== null && (
           <>
             <div>
-              <dt className="text-2xs uppercase tracking-wide text-brand-200/80">Jahresziel</dt>
-              <dd className={cn('tabular font-display text-xl font-semibold', onTrack ? 'text-emerald-300' : 'text-amber-300')}>{pct} %</dd>
+              <dt className="text-2xs uppercase tracking-wide text-gray-400">Jahresziel</dt>
+              <dd className={cn('tabular font-display text-xl font-semibold', onTrack ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-600 dark:text-brand-400')}>{pct} %</dd>
             </div>
             <div>
-              <dt className="text-2xs uppercase tracking-wide text-brand-200/80">{reached ? 'Ziel' : 'Noch nötig'}</dt>
-              <dd className="tabular font-display text-xl font-semibold text-white">
-                {reached ? 'erreicht' : <>{num.format(perMonth)} <span className="font-sans text-xs font-normal text-brand-200">LW / Monat</span></>}
+              <dt className="text-2xs uppercase tracking-wide text-gray-400">{reached ? 'Ziel' : 'Noch nötig'}</dt>
+              <dd className="tabular font-display text-xl font-semibold text-gray-900 dark:text-white">
+                {reached ? 'erreicht' : <>{num.format(perMonth)} <span className="font-sans text-xs font-normal text-gray-500 dark:text-gray-400">LW / Monat</span></>}
               </dd>
               {!reached && (
-                <dd className="text-2xs text-brand-200/80">
+                <dd className="text-2xs text-gray-400">
                   {num.format(missing)} LW in {forecast.remainingMonths} {forecast.remainingMonths === 1 ? 'Monat' : 'Monaten'}
                 </dd>
               )}

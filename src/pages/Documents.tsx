@@ -311,16 +311,16 @@ export function Documents() {
           <HeroPanel aria-label="Dokumente im Überblick">
             <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
               <div>
-                <p className="text-sm text-brand-200">Für dich sichtbar</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Für dich sichtbar</p>
                 <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-                  <CountUp value={documents.length} className="text-7xl sm:text-8xl" />
-                  <span className="ml-2 text-3xl text-brand-200 sm:text-4xl">{documents.length === 1 ? 'Dokument' : 'Dokumente'}</span>
+                  <CountUp value={documents.length} className="text-5xl sm:text-6xl" />
+                  <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{documents.length === 1 ? 'Dokument' : 'Dokumente'}</span>
                 </p>
-                {latest && <p className="mt-4 text-sm text-brand-100">Zuletzt: <button type="button" onClick={() => handleDownload(latest)} className="font-semibold text-amber-300 hover:underline">{latest.title}</button></p>}
+                {latest && <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">Zuletzt: <button type="button" onClick={() => handleDownload(latest)} className="font-semibold text-brand-600 dark:text-brand-400 hover:underline">{latest.title}</button></p>}
               </div>
               <dl className="flex gap-8">
-                <div><dt className="text-xs text-brand-200">Von dir</dt><dd className="tabular font-display text-3xl font-semibold">{mine}</dd></div>
-                <div><dt className="text-xs text-brand-200">Mit dir geteilt</dt><dd className="tabular font-display text-3xl font-semibold text-amber-300">{shared}</dd></div>
+                <div><dt className="text-xs text-gray-500 dark:text-gray-400">Von dir</dt><dd className="tabular font-display text-3xl font-semibold">{mine}</dd></div>
+                <div><dt className="text-xs text-gray-500 dark:text-gray-400">Mit dir geteilt</dt><dd className="tabular font-display text-3xl font-semibold text-brand-600 dark:text-brand-400">{shared}</dd></div>
               </dl>
             </div>
           </HeroPanel>

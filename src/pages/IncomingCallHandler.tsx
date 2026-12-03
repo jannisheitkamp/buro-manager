@@ -68,18 +68,18 @@ export const IncomingCallHandler = () => {
   }, [searchParams, navigate, user?.id]);
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-brand-900 px-6 text-white">
+    <div className="flex min-h-dvh items-center justify-center bg-gray-900 px-6 text-white">
       <div className="flex max-w-sm flex-col items-center gap-5 text-center">
         <span className="relative flex h-20 w-20 items-center justify-center rounded-full bg-white/10">
           <span className="absolute inset-0 animate-ping rounded-full bg-white/10" />
-          <PhoneIncoming className="h-8 w-8 text-amber-300" />
+          <PhoneIncoming className="h-8 w-8 text-emerald-400" />
         </span>
         <div>
           <h1 className="text-2xl font-semibold">Eingehender Anruf</h1>
-          <p className="mt-1 text-brand-100">{status}</p>
+          <p className="mt-1 text-gray-300">{status}</p>
         </div>
         {status === 'Wird gespeichert' && (
-          <p className="flex items-center gap-2 text-sm text-brand-200">
+          <p className="flex items-center gap-2 text-sm text-gray-400">
             <Loader2 className="h-4 w-4 animate-spin" /> Verbindung zum Büro Manager
           </p>
         )}

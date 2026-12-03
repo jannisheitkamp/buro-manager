@@ -307,12 +307,12 @@ export const Leads = () => {
                         <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center">
                             <div className="flex items-end gap-6 lg:w-72 lg:shrink-0">
                                 <div>
-                                    <p className="text-sm text-brand-200">In der Pipeline</p>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400">In der Pipeline</p>
                                     <p className="mt-1 font-display text-5xl font-semibold leading-none"><CountUp value={active} /></p>
                                 </div>
                                 <div className="pb-1">
-                                    <p className="text-xs text-brand-200">Abschlussquote</p>
-                                    <p className="font-display text-2xl font-semibold leading-tight text-amber-300"><CountUp value={rate} /> %</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">Abschlussquote</p>
+                                    <p className="font-display text-2xl font-semibold leading-tight text-brand-600 dark:text-brand-400"><CountUp value={rate} /> %</p>
                                 </div>
                             </div>
                             <ol className="grid flex-1 grid-cols-4 gap-1.5">
@@ -320,10 +320,10 @@ export const Leads = () => {
                                     const n = getColumnLeads(c.id).length;
                                     return (
                                         <li key={c.id} className="min-w-0">
-                                            <div className="h-2 rounded-full bg-white/10">
+                                            <div className="h-2 rounded-full bg-gray-100 dark:bg-white/5">
                                                 <div className="h-full rounded-full motion-safe:transition-[width] motion-safe:duration-700" style={{ width: active ? `${Math.max((n / active) * 100, n ? 8 : 0)}%` : '0%', background: c.hex, boxShadow: `0 0 16px ${c.hex}80` }} />
                                             </div>
-                                            <p className="mt-2 truncate text-xs text-brand-200">{c.label}</p>
+                                            <p className="mt-2 truncate text-xs text-gray-500 dark:text-gray-400">{c.label}</p>
                                             <p className="tabular font-display text-xl font-semibold">{n}</p>
                                         </li>
                                     );

@@ -3,33 +3,34 @@
 @tailwind utilities;
 
 /* ------------------------------------------------------------------
-   Büro Manager 2.0 – Basis
+   Büro Manager 3.0 – Basis (Apple-Stil)
    ------------------------------------------------------------------ */
 
 @layer base {
   :root {
     color-scheme: light;
     --surface: 255 255 255;
-    --canvas: 245 246 243;
-    --line: 223 227 221;
-    --ink: 20 33 43;
-    --muted: 110 120 114;
-    --focus: 20 106 104;
+    --canvas: 245 245 247;
+    --line: 227 227 232;
+    --ink: 29 29 31;
+    --muted: 134 134 139;
+    --focus: 0 122 255;
   }
 
   .dark {
     color-scheme: dark;
-    --surface: 31 42 42;
-    --canvas: 20 28 29;
-    --line: 46 58 57;
-    --ink: 236 238 234;
-    --muted: 154 163 156;
-    --focus: 63 156 151;
+    --surface: 44 44 46;
+    --canvas: 28 28 30;
+    --line: 58 58 60;
+    --ink: 245 245 247;
+    --muted: 161 161 166;
+    --focus: 77 155 255;
   }
 
   html {
     font-family: theme('fontFamily.sans');
-    font-feature-settings: 'ss01', 'cv11';
+    font-feature-settings: 'cv11';
+    letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -42,8 +43,8 @@
   }
 
   h1, h2, h3 {
-    @apply font-display tracking-tight;
-    font-optical-sizing: auto;
+    @apply font-display font-semibold tracking-tight;
+    letter-spacing: -0.022em;
   }
 
   /* Zahlen sollen in Tabellen und Kennzahlen sauber untereinander stehen */
@@ -107,7 +108,7 @@
 @layer components {
   /* Flächen */
   .card {
-    @apply rounded-2xl border border-gray-200 bg-white dark:border-gray-700/70 dark:bg-gray-800;
+    @apply rounded-3xl border border-black/[0.04] bg-white shadow-sm dark:border-white/[0.06] dark:bg-gray-800;
   }
 
   .card-pad {

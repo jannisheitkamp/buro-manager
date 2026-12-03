@@ -172,13 +172,13 @@ const StatusPicker = ({ current, onChange }: { current?: Colleague['status']; on
     <Popover className="relative">
       {({ close }) => (
         <>
-          <PopoverButton className="inline-flex h-11 items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 pl-3 pr-2.5 text-white backdrop-blur transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
-            <span className={cn('h-2.5 w-2.5 rounded-full ring-2 ring-white/20', cfg?.dot || 'bg-white/30')} />
+          <PopoverButton className="inline-flex h-11 items-center gap-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/5 pl-3 pr-2.5 text-gray-900 dark:text-white transition-colors hover:bg-gray-200 dark:hover:bg-white/10">
+            <span className={cn('h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-gray-800', cfg?.dot || 'bg-gray-300')} />
             <span className="text-left">
               <span className="block text-sm font-medium leading-tight">{cfg?.label || 'Status setzen'}</span>
-              {fresh && current?.message && <span className="block max-w-[11rem] truncate text-2xs text-brand-200">{current.message}</span>}
+              {fresh && current?.message && <span className="block max-w-[11rem] truncate text-2xs text-gray-500 dark:text-gray-400">{current.message}</span>}
             </span>
-            <ChevronDown className="h-4 w-4 text-brand-200" />
+            <ChevronDown className="h-4 w-4 text-gray-500 dark:text-gray-400" />
           </PopoverButton>
           <PopoverPanel
             anchor={{ to: 'bottom end', gap: 8 }}
@@ -458,7 +458,7 @@ export const Dashboard = () => {
       <HeroPanel aria-label="Dein Tag">
         <div className="grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_18rem]">
           <div>
-            <p className="text-sm text-brand-200">{format(today, 'EEEE, d. MMMM yyyy', { locale: de })}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{format(today, 'EEEE, d. MMMM yyyy', { locale: de })}</p>
             <h1 className="mt-2 font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
               {greeting(new Date())}
               {firstName ? `, ${firstName}` : ''}
@@ -466,7 +466,7 @@ export const Dashboard = () => {
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <StatusPicker current={me?.status} onChange={setStatus} />
               {urgent.length > 0 && (
-                <Link to="/calls?tab=tasks" className="inline-flex h-11 items-center gap-2 rounded-xl bg-amber-300 px-3.5 text-sm font-semibold text-brand-950 transition-colors hover:bg-amber-200">
+                <Link to="/calls?tab=tasks" className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700">
                   <Phone className="h-4 w-4" /> {urgent.length} {urgent.length === 1 ? 'Rückruf' : 'Rückrufe'} offen
                 </Link>
               )}
@@ -475,10 +475,10 @@ export const Dashboard = () => {
 
           <Link to="/production" className="group block text-center focus-visible:outline-none">
             <GoalGauge pct={monthPct} expected={progress.ratio} caption={`Ziel im ${format(today, 'MMMM', { locale: de })}`} />
-            <p className="tabular mt-4 font-display text-2xl font-semibold text-amber-300">
-              <CountUp value={stats.monthLv} /> <span className="font-sans text-sm font-normal text-brand-200">von {num.format(stats.monthlyGoal)} LW</span>
+            <p className="tabular mt-4 font-display text-2xl font-semibold text-brand-600 dark:text-brand-400">
+              <CountUp value={stats.monthLv} /> <span className="font-sans text-sm font-normal text-gray-500 dark:text-gray-400">von {num.format(stats.monthlyGoal)} LW</span>
             </p>
-            <p className="mt-1 text-xs text-brand-200 group-hover:text-white">
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 group-hover:text-white">
               {missingLv === 0 ? 'Monatsziel geschafft 🎉' : workdaysLeft > 0 ? `Noch ${num.format(perDayLv)} pro Arbeitstag` : `Noch ${num.format(missingLv)} offen`}
             </p>
           </Link>
@@ -613,7 +613,7 @@ export const Dashboard = () => {
           <Card padded={false} className="overflow-hidden">
             <div className="flex items-center gap-4 p-5">
               {receptionPersonToday ? (
-                <Avatar name={receptionPersonToday.full_name} src={receptionPersonToday.avatar_url} size="lg" className="ring-2 ring-amber-300 ring-offset-2 ring-offset-white dark:ring-offset-gray-800" />
+                <Avatar name={receptionPersonToday.full_name} src={receptionPersonToday.avatar_url} size="lg" className="ring-2 ring-gray-100 dark:ring-gray-700" />
               ) : (
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700">
                   <Headset className="h-6 w-6 text-gray-400" />

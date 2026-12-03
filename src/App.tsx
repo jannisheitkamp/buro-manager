@@ -101,8 +101,8 @@ function App() {
         position="top-center"
         toastOptions={{
           duration: 3500,
-          className: '!rounded-lg !border !border-gray-200 !bg-white !text-sm !text-gray-900 !shadow-lg dark:!border-gray-700 dark:!bg-gray-800 dark:!text-gray-100',
-          success: { iconTheme: { primary: '#146A68', secondary: '#fff' } },
+          className: '!rounded-2xl !border !border-black/[0.06] !bg-white !text-sm !text-gray-900 !shadow-lg dark:!border-gray-700 dark:!bg-gray-800 dark:!text-gray-100',
+          success: { iconTheme: { primary: '#34C759', secondary: '#fff' } },
         }}
       />
       <Suspense fallback={<FullScreenLoader />}>

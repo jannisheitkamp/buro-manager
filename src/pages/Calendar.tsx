@@ -441,21 +441,21 @@ export const Calendar = () => {
           <HeroPanel aria-label="Abwesenheiten heute">
             <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-center">
               <div>
-                <p className="text-sm text-brand-200">Heute nicht im Büro</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Heute nicht im Büro</p>
                 <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-                  <CountUp value={awayToday.length} className="text-7xl sm:text-8xl" />
-                  <span className="ml-2 text-3xl text-brand-200 sm:text-4xl">{awayToday.length === 1 ? 'Person' : 'Personen'}</span>
+                  <CountUp value={awayToday.length} className="text-5xl sm:text-6xl" />
+                  <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{awayToday.length === 1 ? 'Person' : 'Personen'}</span>
                 </p>
-                {awayToday.length === 0 && <p className="mt-4 text-sm text-brand-100">Alle an Deck.</p>}
+                {awayToday.length === 0 && <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">Alle an Deck.</p>}
               </div>
               {awayToday.length > 0 && (
                 <ul className="flex flex-wrap gap-3 lg:justify-end">
                   {awayToday.map((x) => (
-                    <li key={x.id} className="flex items-center gap-3 rounded-2xl bg-white/5 py-2 pl-2 pr-4 ring-1 ring-white/10">
+                    <li key={x.id} className="flex items-center gap-3 rounded-2xl bg-gray-100 dark:bg-white/5 py-2 pl-2 pr-4 ring-1 ring-gray-200 dark:ring-white/10">
                       <Avatar name={x.profiles?.full_name} src={x.profiles?.avatar_url} size="md" />
                       <span>
                         <span className="block text-sm font-semibold">{x.profiles?.full_name?.split(' ')[0]}</span>
-                        <span className="block text-xs text-brand-200">{typeLabel[x.type] || 'Abwesend'}{x.end_date && x.end_date !== todayKey && !x.is_recurring ? ` bis ${format(parseISO(x.end_date), 'd. MMM', { locale: de })}` : ''}</span>
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">{typeLabel[x.type] || 'Abwesend'}{x.end_date && x.end_date !== todayKey && !x.is_recurring ? ` bis ${format(parseISO(x.end_date), 'd. MMM', { locale: de })}` : ''}</span>
                       </span>
                     </li>
                   ))}

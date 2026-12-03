@@ -141,17 +141,7 @@ export const Login = () => {
   return (
     <div className="flex min-h-dvh bg-gray-50 dark:bg-gray-900">
       {/* Markenfläche */}
-      <aside className="relative hidden w-[46%] max-w-[720px] flex-col justify-between overflow-hidden bg-brand-900 p-12 text-white lg:flex xl:p-16">
-        {/* Lineal-Raster als ruhiger Hintergrund */}
-        <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden>
-          <defs>
-            <pattern id="ruler" width="48" height="48" patternUnits="userSpaceOnUse">
-              <path d="M48 0H0V48" fill="none" stroke="white" strokeWidth="1" />
-              <path d="M24 0V6M0 24H6" stroke="white" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#ruler)" />
-        </svg>
+      <aside className="relative hidden w-[46%] max-w-[720px] flex-col justify-between overflow-hidden border-r border-black/[0.06] bg-white p-12 text-gray-900 dark:border-white/[0.06] dark:bg-gray-800 dark:text-white lg:flex xl:p-16">
 
         <div className="relative flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="h-9 w-9" />
@@ -159,7 +149,7 @@ export const Login = () => {
         </div>
 
         <div className="relative">
-          <p className="tabular font-mono text-sm text-brand-200">
+          <p className="tabular text-sm font-medium text-gray-500 dark:text-gray-400">
             {format(now, "EEEE, d. MMMM", { locale: de })} · {format(now, 'HH:mm')}
           </p>
           <h1 className="mt-4 font-display text-6xl font-semibold leading-[1.02] tracking-tight xl:text-7xl">
@@ -167,12 +157,12 @@ export const Login = () => {
             <br />
             Dortmund.
           </h1>
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-brand-100/80">
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-gray-500 dark:text-gray-400">
             Team, Empfang, Anrufe und Produktion des Agenturverbunds an einem Ort.
           </p>
         </div>
 
-        <div className="relative flex items-center gap-2 text-sm text-brand-200/80">
+        <div className="relative flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
           <ShieldCheck className="h-4 w-4" />
           Anmeldung mit Zwei-Faktor-Schutz
         </div>

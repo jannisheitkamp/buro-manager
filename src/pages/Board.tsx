@@ -130,18 +130,18 @@ export const Board = () => {
         <HeroPanel aria-label="Neuester Beitrag">
           <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 text-sm text-brand-200">
-                {posts[0].type === 'task' ? <CheckSquare className="h-4 w-4 text-amber-300" /> : <Pin className="h-4 w-4 text-amber-300" />}
+              <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                {posts[0].type === 'task' ? <CheckSquare className="h-4 w-4 text-brand-600 dark:text-brand-400" /> : <Pin className="h-4 w-4 text-brand-600 dark:text-brand-400" />}
                 Neueste {posts[0].type === 'task' ? 'Aufgabe' : 'Ankündigung'}, {format(parseISO(posts[0].created_at), "d. MMMM 'um' HH:mm", { locale: de })}
               </p>
               <h2 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{posts[0].title}</h2>
-              <p className="mt-3 line-clamp-3 max-w-3xl whitespace-pre-wrap text-[15px] leading-relaxed text-brand-50/90">{posts[0].content}</p>
+              <p className="mt-3 line-clamp-3 max-w-3xl whitespace-pre-wrap text-[15px] leading-relaxed text-gray-600 dark:text-gray-300">{posts[0].content}</p>
             </div>
             <div className="flex items-center gap-3">
-              <Avatar name={posts[0].profiles?.full_name} src={posts[0].profiles?.avatar_url} size="lg" className="ring-2 ring-amber-300/80" />
+              <Avatar name={posts[0].profiles?.full_name} src={posts[0].profiles?.avatar_url} size="lg" className="ring-2 ring-gray-100 dark:ring-gray-700" />
               <span>
                 <span className="block text-sm font-semibold">{posts[0].profiles?.full_name}</span>
-                <span className="block text-xs text-brand-200">{posts.length} {posts.length === 1 ? 'Beitrag' : 'Beiträge'} am Brett</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">{posts.length} {posts.length === 1 ? 'Beitrag' : 'Beiträge'} am Brett</span>
               </span>
             </div>
           </div>
