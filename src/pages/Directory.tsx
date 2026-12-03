@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Avatar, PageHeader, IconButton, Segmented, EmptyState } from '@/components/ui';
-import { CountUp, HeroPanel } from '@/components/ui/hero';
+import { StatStrip } from '@/components/ui/hero';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_COLUMNS } from '@/lib/profiles';
@@ -240,35 +240,12 @@ export const Directory = () => {
         const fresh = (p: typeof profiles[number]) => !!p.status?.updated_at && Date.now() - new Date(p.status.updated_at).getTime() < 14 * 3600 * 1000;
         const here = approved.filter(p => fresh(p) && p.status?.status && !['off', 'vacation', 'sick'].includes(p.status.status));
         return (
-          <HeroPanel aria-label="Team im Überblick">
-            <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-              <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Gerade erreichbar</p>
-                <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-                  <CountUp value={here.length} className="text-7xl text-emerald-600 dark:text-emerald-400 sm:text-8xl" />
-                  <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">von {approved.length}</span>
-                </p>
-              </div>
-              {here.length > 0 && (
-                <ul className="flex flex-wrap items-center gap-3">
-                  {here.slice(0, 8).map(p => (
-                    <li key={p.id}>
-                      <button type="button" onClick={() => setSelectedUser(p)} className="flex items-center gap-2.5 rounded-2xl bg-gray-100 dark:bg-white/5 py-1.5 pl-1.5 pr-3.5 ring-1 ring-gray-200 dark:ring-white/10 transition-colors hover:bg-gray-200 dark:hover:bg-white/10">
-                        <span className="relative">
-                          <Avatar name={p.full_name} src={p.avatar_url} size="xs" />
-                          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-gray-800" />
-                        </span>
-                        <span className="text-left">
-                          <span className="block text-sm font-semibold leading-tight">{p.full_name?.split(' ')[0]}</span>
-                          <span className="block text-2xs text-gray-500 dark:text-gray-400">{STATUS_LABELS[p.status!.status] || p.status!.status}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </HeroPanel>
+          <StatStrip
+            stats={[
+              { label: 'Gerade erreichbar', value: `${here.length} von ${approved.length}`, tone: here.length ? 'good' : 'default' },
+              { label: 'Im Team', value: approved.length },
+                      ]}
+          />
         );
       })()}
 

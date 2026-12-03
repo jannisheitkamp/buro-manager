@@ -7,7 +7,7 @@ import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
 import { Button, EmptyState, PageHeader, PageLoading, Segmented } from '@/components/ui';
-import { CountUp, HeroDivider, HeroPanel, HeroStat, StatusPill, Tag } from '@/components/ui/hero';
+import { StatusPill, Tag, StatStrip } from '@/components/ui/hero';
 import { CATEGORY_COLORS } from '@/lib/chartTheme';
 import { deadlineTopic, upcomingDeadlines, REMIND_DAYS, type Deadline } from '@/lib/followups';
 import { useProducts } from '@/lib/products';
@@ -310,36 +310,21 @@ export const Customers = () => {
         }
       />
 
-      <HeroPanel aria-label="Kunden im Überblick">
-        <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Fristen in den nächsten {REMIND_DAYS / 7} Wochen</p>
-            <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-              <CountUp value={due.length} className={cn('text-5xl sm:text-6xl', due.length > 0 && 'text-brand-600 dark:text-brand-400')} />
-              <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{due.length === 1 ? 'Kunde anrufen' : 'Kunden anrufen'}</span>
-            </p>
-            <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
-              {due.length === 0 ? 'Gerade steht keine Frist an.' : 'Leg einen Rückruf an, dann landet er unter Anrufe.'}
-            </p>
+      <StatStrip
+        stats={[
+          { label: `Fristen in ${REMIND_DAYS / 7} Wochen`, value: due.length, tone: due.length ? 'accent' : 'default', hint: due.length ? 'Kunden anrufen' : 'Keine Frist offen' },
+          { label: 'Kunden', value: rows.length },
+          { label: 'Mit Lücken', value: withGaps.length, tone: withGaps.length ? 'accent' : 'default', hint: 'Liste öffnen', onClick: () => setView('gaps') },
+          { label: 'Fristen in 60 Tagen', value: deadlines.length },
+          { label: `Geburtstage in ${BIRTHDAY_DAYS} Tagen`, value: birthdays.length, tone: birthdays.some((b) => b.birthday!.days === 0) ? 'accent' : 'default' },
+        ]}
+        aside={kfzDeadline && (
+          <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+            <p className="text-xs font-semibold">KFZ-Stichtag {format(kfzDeadline, 'd. MMMM', { locale: de })} · in {kfzDue[0].daysLeft} {kfzDue[0].daysLeft === 1 ? 'Tag' : 'Tagen'}</p>
+            <p className="text-xs">{kfzDue.length} {kfzDue.length === 1 ? 'KFZ-Vertrag' : 'KFZ-Verträge'} prüfen</p>
           </div>
-          {kfzDeadline && (
-            <div className="rounded-2xl bg-amber-50 px-5 py-4 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/20">
-              <p className="text-xs font-semibold">KFZ-Wechselstichtag {format(kfzDeadline, 'd. MMMM', { locale: de })}</p>
-              <p className="mt-1 font-display text-3xl font-semibold leading-none">in {kfzDue[0].daysLeft} {kfzDue[0].daysLeft === 1 ? 'Tag' : 'Tagen'}</p>
-              <p className="mt-1 text-xs">{kfzDue.length} {kfzDue.length === 1 ? 'KFZ-Vertrag' : 'KFZ-Verträge'} prüfen</p>
-            </div>
-          )}
-        </div>
-        <HeroDivider />
-        <dl className="grid grid-cols-2 gap-6 px-6 py-5 sm:grid-cols-4 sm:px-8">
-          <HeroStat label="Kunden" value={rows.length} />
-          <button type="button" onClick={() => setView('gaps')} className="text-left">
-            <HeroStat label="Mit Lücken" value={withGaps.length} accent={withGaps.length > 0} hint="Liste öffnen" />
-          </button>
-          <HeroStat label="Fristen in 60 Tagen" value={deadlines.length} />
-          <HeroStat label={`Geburtstage in ${BIRTHDAY_DAYS} Tagen`} value={birthdays.length} accent={birthdays.some((b) => b.birthday!.days === 0)} />
-        </dl>
-      </HeroPanel>
+        )}
+      />
 
       <div className={cn('grid gap-6', birthdays.length > 0 && 'lg:grid-cols-[1fr_20rem]')}>
         {/* Fristen */}

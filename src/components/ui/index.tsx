@@ -104,13 +104,13 @@ export const PageHeader = ({
   children?: React.ReactNode;
   className?: string;
 }) => (
-  <header className={cn('mb-6 sm:mb-8', className)}>
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <header className={cn('mb-2', className)}>
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white sm:text-[1.75rem] sm:leading-9">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400">{description}</p>}
+        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{title}</h1>
+        {description && <p className="mt-0.5 max-w-2xl truncate text-sm text-gray-500 dark:text-gray-400">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 lg:justify-end">{actions}</div>}
     </div>
     {children && <div className="mt-5">{children}</div>}
   </header>

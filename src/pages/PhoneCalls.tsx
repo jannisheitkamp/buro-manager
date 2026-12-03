@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { Phone, PhoneMissed, PhoneIncoming, Clock, CheckCircle, XCircle, Search, ClipboardList, Plus, AlertCircle, Trash2, ArrowRight, PenTool, Check, MessageSquare, PhoneOutgoing, Calendar, UserPlus, BookOpen } from 'lucide-react';
-import { format, isSameDay, subDays } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { cn } from '@/utils/cn';
 import toast from 'react-hot-toast';
@@ -14,7 +14,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { displayName, useCustomerDirectory } from '@/components/customers/useCustomerDirectory';
 import { Avatar, Button, EmptyState, PageHeader, Segmented } from '@/components/ui';
 import { Dialer } from '@/components/calls/Dialer';
-import { HeroBars, HeroDivider, HeroNumber, HeroPanel, HeroStat, StatusPill } from '@/components/ui/hero';
+import { StatusPill, StatStrip } from '@/components/ui/hero';
 
 export const PhoneCalls = () => {
   const { user, profile } = useStore();
@@ -48,7 +48,6 @@ export const PhoneCalls = () => {
   const [logReachTime, setLogReachTime] = useState(getCurrentTime());
   const [logFollowUpTime, setLogFollowUpTime] = useState('10:00');
 
-
   // "?new=1" öffnet direkt das Formular für einen neuen Rückruf (z. B. aus der Übersicht)
   useEffect(() => {
       if (searchParams.get('new') === '1') {
@@ -80,7 +79,6 @@ export const PhoneCalls = () => {
   const [topic, setTopic] = useState('');
   const [priority, setPriority] = useState<'normal' | 'high'>('normal');
   const [assignedTo, setAssignedTo] = useState<string>('');
-
 
   // --- LIVE CALLS LOGIC ---
   const fetchCalls = async () => {
@@ -145,7 +143,6 @@ export const PhoneCalls = () => {
   // Ensure uniqueness just before rendering to be absolutely safe
   const uniqueCalls = Array.from(new Map(calls.map(item => [item.id, item])).values());
   const filteredCalls = filterCalls === 'all' ? uniqueCalls : uniqueCalls.filter(c => c.status === 'missed' && !isDone(c));
-
 
   // --- CALLBACK TASKS LOGIC ---
   const fetchCallbacks = async () => {
@@ -394,11 +391,6 @@ export const PhoneCalls = () => {
   const now = new Date();
   const callsToday = uniqueCalls.filter(c => isSameDay(new Date(c.created_at), now)).length;
   const logsToday = callLogs.filter(l => isSameDay(new Date(l.created_at), now)).length;
-  const callBars = Array.from({ length: 14 }, (_, i) => {
-      const day = subDays(now, 13 - i);
-      const n = uniqueCalls.filter(c => isSameDay(new Date(c.created_at), day)).length;
-      return { key: format(day, 'yyyy-MM-dd'), label: format(day, 'EEEEEE', { locale: de }), value: n, display: `${n} ${n === 1 ? 'Anruf' : 'Anrufe'}`, current: i === 13 };
-  });
 
   return (
     <div className="space-y-6">
@@ -424,29 +416,16 @@ export const PhoneCalls = () => {
         />
       </PageHeader>
 
-      <HeroPanel aria-label="Anrufe im Überblick">
-        <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-end">
-          <div>
-            <HeroNumber value={missedOpen + openTasks} label="Wartet auf dich und das Team" unit={missedOpen + openTasks === 1 ? 'Anruf' : 'Anrufe'} />
-            <p className="mt-4 flex flex-wrap gap-2 text-sm">
-              {missedOpen > 0 && <button type="button" onClick={() => setActiveTab('live')} className="rounded-full bg-red-50 px-3 py-1 font-medium text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300">{missedOpen} verpasst</button>}
-              {urgentTasks > 0 && <button type="button" onClick={() => setActiveTab('tasks')} className="rounded-full bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">{urgentTasks} dringend</button>}
-              {missedOpen + openTasks === 0 && <span className="text-gray-600 dark:text-gray-300">Alles abgearbeitet. Stark.</span>}
-            </p>
-          </div>
-          <div>
-            <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">Eingang der letzten 14 Tage</p>
-            <HeroBars bars={callBars} height="h-28" />
-          </div>
-        </div>
-        <HeroDivider />
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-6 py-5 sm:grid-cols-4 sm:px-8">
-          <HeroStat label="Offene Rückrufe" value={openTasks} />
-          <HeroStat label="Davon für dich" value={myOpenTasks} accent={myOpenTasks > 0} />
-          <HeroStat label="Anrufe heute" value={callsToday} />
-          <HeroStat label="Gespräche protokolliert heute" value={logsToday} />
-        </dl>
-      </HeroPanel>
+      <StatStrip
+        stats={[
+          { label: 'Wartet auf das Team', value: missedOpen + openTasks, tone: missedOpen + openTasks ? 'accent' : 'default' },
+          { label: 'Verpasst', value: missedOpen, tone: missedOpen ? 'bad' : 'default', onClick: missedOpen ? () => setActiveTab('live') : undefined },
+          { label: 'Offene Rückrufe', value: openTasks, hint: urgentTasks ? `${urgentTasks} dringend` : undefined, onClick: () => setActiveTab('tasks') },
+          { label: 'Davon für dich', value: myOpenTasks, tone: myOpenTasks ? 'accent' : 'default' },
+          { label: 'Anrufe heute', value: callsToday },
+          { label: 'Protokolliert heute', value: logsToday },
+        ]}
+      />
 
       {/* EINGANG */}
       {activeTab === 'live' && (

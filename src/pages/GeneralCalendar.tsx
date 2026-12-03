@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PageHeader, Segmented, Button, IconButton } from '@/components/ui';
-import { HeroPanel } from '@/components/ui/hero';
+import { StatStrip } from '@/components/ui/hero';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
 import { format, startOfWeek, addDays, startOfMonth, endOfMonth, endOfWeek, isSameMonth, isSameDay, addMonths, subMonths, isToday } from 'date-fns';
@@ -111,7 +111,6 @@ export const GeneralCalendar = () => {
         .eq('status', 'expected')
         .gte('created_at', start)
         .lte('created_at', end);
-
 
     const allEvents: CalendarEvent[] = [];
 
@@ -414,30 +413,13 @@ export const GeneralCalendar = () => {
           const away = today.filter(e => e.type === 'absence');
           const holiday = getHolidayName(now);
           return (
-            <HeroPanel aria-label="Heute">
-              <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
-                <button type="button" onClick={() => { setCurrentDate(now); setSelectedDate(now); }} className="flex items-center gap-5 text-left focus-visible:outline-none">
-                  <span className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl bg-brand-600 text-white ">
-                    <span className="text-xs font-semibold uppercase tracking-wide">{format(now, 'MMM', { locale: de }).replace('.', '')}</span>
-                    <span className="font-display text-5xl font-semibold leading-none">{format(now, 'd')}</span>
-                  </span>
-                  <span>
-                    <span className="block text-sm text-gray-500 dark:text-gray-400">{format(now, 'EEEE', { locale: de })}{holiday ? `, ${holiday}` : ''}</span>
-                    <span className="mt-1 block font-display text-4xl font-semibold leading-tight">
-                      {timed.length === 0 ? 'Keine Termine' : `${timed.length} ${timed.length === 1 ? 'Termin' : 'Termine'} heute`}
-                    </span>
-                    {away.length > 0 && <span className="mt-1 block text-sm text-gray-600 dark:text-gray-300">{away.length} {away.length === 1 ? 'Person' : 'Personen'} abwesend</span>}
-                  </span>
-                </button>
-                {next && (
-                  <button type="button" onClick={() => (next.type === "booking" ? undefined : openEditModal(next))} className="rounded-2xl bg-gray-100 dark:bg-white/5 px-5 py-4 text-left ring-1 ring-gray-200 dark:ring-white/10 transition-colors hover:bg-gray-200 dark:hover:bg-white/10 sm:ml-auto sm:max-w-sm">
-                    <span className="block text-xs text-gray-500 dark:text-gray-400">Als Nächstes um {format(new Date(next.start_time), 'HH:mm')}</span>
-                    <span className="mt-1 block truncate font-display text-xl font-semibold">{next.title}</span>
-                    {next.location && <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-gray-600 dark:text-gray-300"><MapPin className="h-3 w-3" /> {next.location}</span>}
-                  </button>
-                )}
-              </div>
-            </HeroPanel>
+            <StatStrip
+              stats={[
+                { label: `Heute, ${format(now, 'EEEE d. MMMM', { locale: de })}${holiday ? ` · ${holiday}` : ''}`, value: timed.length === 0 ? 'Keine Termine' : `${timed.length} ${timed.length === 1 ? 'Termin' : 'Termine'}`, onClick: () => { setCurrentDate(now); setSelectedDate(now); } },
+                ...(next ? [{ label: `Als Nächstes um ${format(new Date(next.start_time), 'HH:mm')}`, value: <span className="text-base">{next.title}</span>, hint: next.location || undefined, tone: 'accent' as const, onClick: next.type === 'booking' ? undefined : () => openEditModal(next) }] : []),
+                { label: 'Abwesend', value: away.length },
+              ]}
+            />
           );
         })()}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
