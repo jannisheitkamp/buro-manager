@@ -19,6 +19,8 @@ import {
   BookOpen,
   Inbox,
   Sun,
+  Trophy,
+  Percent,
   Building2,
   type LucideIcon,
 } from 'lucide-react';
@@ -46,13 +48,21 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [{ name: 'Übersicht', href: '/', icon: LayoutDashboard, keywords: 'dashboard start home heute' }],
   },
   {
+    label: 'Produktion',
+    icon: TrendingUp,
+    items: [
+      { name: 'Meine Produktion', href: '/production', icon: TrendingUp, keywords: 'umsatz provision verträge lebenswerte courtage' },
+      { name: 'Rangliste', href: '/production?tab=leaderboard', icon: Trophy, keywords: 'ranking team bestenliste' },
+      { name: 'Provisionssätze', href: '/production?tab=rates', icon: Percent, keywords: 'courtage sätze promille' },
+    ],
+  },
+  {
     label: 'Kunden',
     icon: Contact,
     items: [
       { name: 'Kunden', href: '/customers', icon: Contact, keywords: 'kundenakte fristen wiedervorlage kündigung wechselstichtag lücken' },
       { name: 'Leads', href: '/leads', icon: Kanban, keywords: 'pipeline interessenten' },
       { name: 'Eingang', href: '/eingang', icon: Inbox, keywords: 'scannen scan teilen dokumente fotos whatsapp pdf ausweis' },
-      { name: 'Produktion', href: '/production', icon: TrendingUp, keywords: 'umsatz provision verträge lebenswerte' },
     ],
   },
   {
@@ -94,9 +104,18 @@ export const PROFILE_ITEM: NavItem = { name: 'Mein Profil', href: '/profile', ic
 export const ALL_NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), PROFILE_ITEM, ADMIN_ITEM];
 
 export const findNavItem = (pathname: string) =>
-  ALL_NAV_ITEMS.find((i) => (i.href === '/' ? pathname === '/' : pathname.startsWith(i.href)));
+  ALL_NAV_ITEMS.find((i) => { const path = i.href.split('?')[0]; return path === '/' ? pathname === '/' : pathname.startsWith(path); });
 
-export const isActivePath = (pathname: string, href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+/** Aktiv-Prüfung; Einträge mit ?tab=… gelten nur bei genau diesem Tab, der Eintrag ohne Tab bei allen anderen. */
+export const isActivePath = (pathname: string, href: string, search = '') => {
+  const [path, query] = href.split('?');
+  if (!(path === '/' ? pathname === '/' : pathname.startsWith(path))) return false;
+  const tab = new URLSearchParams(search).get('tab');
+  if (query) return new URLSearchParams(query).get('tab') === tab;
+  const siblings = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.href.startsWith(`${path}?`));
+  return !siblings.some((i) => new URLSearchParams(i.href.split('?')[1]).get('tab') === tab);
+};
 
 /** Bereich, zu dem die aktuelle Seite gehört */
-export const findGroup = (pathname: string) => NAV_GROUPS.find((g) => g.items.some((i) => isActivePath(pathname, i.href)));
+export const findGroup = (pathname: string) =>
+  NAV_GROUPS.find((g) => g.items.some((i) => { const path = i.href.split('?')[0]; return path === '/' ? pathname === '/' : pathname.startsWith(path); }));

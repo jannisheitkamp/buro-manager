@@ -24,7 +24,7 @@ import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
 import { correctedMonthlyLv, fetchLvSnapshots, sumUntil } from '@/lib/lifeValues';
 import { Avatar, Button, Card, CardHeader, EmptyState, PageLoading } from '@/components/ui';
-import { StatusPill, StatStrip } from '@/components/ui/hero';
+import { CountUp, GoalGauge, HeroDivider, HeroPanel, HeroStat, StatusPill } from '@/components/ui/hero';
 import { STATUS_CONFIG, getStatusConfig, isStatusFresh, type StatusType } from '@/lib/status';
 import { isOfficeClosed, matchesPerson, useReceptionPlan } from '@/lib/reception';
 import { cn } from '@/utils/cn';
@@ -455,39 +455,43 @@ export const Dashboard = () => {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{format(today, 'EEEE, d. MMMM yyyy', { locale: de })}</p>
-          <h1 className="mt-0.5 text-2xl font-semibold text-gray-900 dark:text-white sm:text-[1.75rem] sm:leading-9">
-            {greeting(new Date())}
-            {firstName ? `, ${firstName}` : ''}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusPicker current={me?.status} onChange={setStatus} />
-          {urgent.length > 0 && (
-            <Link to="/calls?tab=tasks" className="btn-primary h-11 rounded-xl">
-              <Phone className="h-4 w-4" /> {urgent.length} {urgent.length === 1 ? 'Rückruf' : 'Rückrufe'} offen
-            </Link>
-          )}
-        </div>
-      </header>
+      <HeroPanel aria-label="Dein Tag">
+        <div className="grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_18rem]">
+          <div>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{format(today, 'EEEE, d. MMMM yyyy', { locale: de })}</p>
+            <h1 className="mt-2 font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+              {greeting(new Date())}
+              {firstName ? `, ${firstName}` : ''}
+            </h1>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <StatusPicker current={me?.status} onChange={setStatus} />
+              {urgent.length > 0 && (
+                <Link to="/calls?tab=tasks" className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-600 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700">
+                  <Phone className="h-4 w-4" /> {urgent.length} {urgent.length === 1 ? 'Rückruf' : 'Rückrufe'} offen
+                </Link>
+              )}
+            </div>
+          </div>
 
-      <StatStrip
-        stats={[
-          {
-            label: `Ziel im ${format(today, 'MMMM', { locale: de })}`,
-            value: `${monthPct} %`,
-            tone: monthPct >= 100 ? 'good' : 'default',
-            hint: `${num.format(stats.monthLv)} von ${num.format(stats.monthlyGoal)} LW · ${missingLv === 0 ? 'geschafft' : workdaysLeft > 0 ? `noch ${num.format(perDayLv)} pro Tag` : `noch ${num.format(missingLv)} offen`}`,
-            onClick: () => navigate('/production'),
-          },
-          { label: 'Prognose Monat', value: num.format(projectedLv), tone: onTrack ? 'accent' : 'default', hint: onTrack ? 'Im Plan' : `Soll heute Tag ${progress.passed} von ${progress.total}` },
-          { label: 'Provision Monat', value: eur.format(stats.monthCommission) },
-          { label: `Lebenswerte ${today.getFullYear()}`, value: num.format(stats.yearLv), hint: `${yearPct} % vom Jahresziel` },
-          { label: `Provision ${today.getFullYear()}`, value: eur.format(stats.yearCommission) },
-        ]}
-      />
+          <Link to="/production" className="group block text-center focus-visible:outline-none">
+            <GoalGauge pct={monthPct} expected={progress.ratio} caption={`Ziel im ${format(today, 'MMMM', { locale: de })}`} />
+            <p className="tabular mt-4 font-display text-2xl font-semibold text-brand-600 dark:text-brand-400">
+              <CountUp value={stats.monthLv} /> <span className="font-sans text-sm font-normal text-gray-500 dark:text-gray-400">von {num.format(stats.monthlyGoal)} LW</span>
+            </p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 group-hover:text-white">
+              {missingLv === 0 ? 'Monatsziel geschafft 🎉' : workdaysLeft > 0 ? `Noch ${num.format(perDayLv)} pro Arbeitstag` : `Noch ${num.format(missingLv)} offen`}
+            </p>
+          </Link>
+        </div>
+
+        <HeroDivider />
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-6 py-5 sm:grid-cols-4 sm:px-8">
+          <HeroStat label="Prognose Monat" value={<CountUp value={projectedLv} />} hint={onTrack ? 'Im Plan' : `Soll heute Tag ${progress.passed} von ${progress.total}`} accent={onTrack} />
+          <HeroStat label="Provision Monat" value={eur.format(stats.monthCommission)} />
+          <HeroStat label={`Lebenswerte ${today.getFullYear()}`} value={<CountUp value={stats.yearLv} />} hint={`${yearPct} % vom Jahresziel`} />
+          <HeroStat label={`Provision ${today.getFullYear()}`} value={eur.format(stats.yearCommission)} />
+        </dl>
+      </HeroPanel>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Linke Spalte */}

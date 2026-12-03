@@ -9,7 +9,7 @@ import { PROFILE_COLUMNS } from '@/lib/profiles';
 import { getHolidayName } from '@/utils/dateUtils';
 import { DEFAULT_RULES, WEEKDAY_NAMES, dayKey, isOfficeClosed, matchesPerson, useReceptionPlan, type PlanProfile, type ReceptionRule } from '@/lib/reception';
 import { Avatar, Button, Card, Field, IconButton, PageHeader } from '@/components/ui';
-import { StatusPill, StatStrip } from '@/components/ui/hero';
+import { HeroPanel, StatusPill } from '@/components/ui/hero';
 import { Modal } from '@/components/Modal';
 import { cn } from '@/utils/cn';
 
@@ -213,22 +213,51 @@ export const Reception = () => {
           .filter((d) => isSameMonth(d, today) && !isBefore(d, today))
           .filter((d) => { const i = dayInfo(d); return !!i && (i.userId === user?.id || i.profile?.id === user?.id); }).length;
         return (
-          <StatStrip
-            stats={[
-              {
-                label: 'Heute am Empfang',
-                value: todayInfo ? (todayMine ? 'Du' : todayInfo.person) : 'Geschlossen',
-                tone: todayInfo?.absent ? 'bad' : todayMine ? 'accent' : 'default',
-                hint: todayInfo?.absent ? 'Abwesend, Vertretung nötig' : todayInfo?.override ? todayInfo.override.note || 'Abweichend vom Plan' : undefined,
-              },
-              ...upcoming.slice(0, 2).map((d) => {
-                const i = dayInfo(d);
-                const mine = !!i && (i.userId === user?.id || i.profile?.id === user?.id);
-                return { label: format(d, 'EEEE', { locale: de }), value: mine ? 'Du' : i?.person || '–', tone: (i?.absent ? 'bad' : mine ? 'accent' : 'default') as 'bad' | 'accent' | 'default', hint: i?.absent ? 'abwesend' : undefined, onClick: () => { setSelected(d); setCurrentDate(d); } };
-              }),
-              { label: 'Deine Tage diesen Monat', value: myDaysThisMonth },
-            ]}
-          />
+          <HeroPanel aria-label="Empfang heute">
+            <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-center">
+              <div className="flex items-center gap-5">
+                {todayInfo ? (
+                  <Avatar name={todayInfo.profile?.full_name || todayInfo.person} src={todayInfo.profile?.avatar_url} size="xl" className="ring-4 ring-gray-100 dark:ring-gray-700" />
+                ) : (
+                  <span className="flex h-24 w-24 items-center justify-center rounded-full bg-gray-100 dark:bg-white/5 font-display text-3xl text-gray-500 dark:text-gray-400">–</span>
+                )}
+                <div>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Heute am Empfang</p>
+                  <p className="mt-1 font-display text-5xl font-semibold leading-none tracking-tight">{todayInfo ? (todayMine ? 'Du' : todayInfo.person) : 'Geschlossen'}</p>
+                  {todayInfo?.absent ? (
+                    <p className="mt-3 inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700 dark:bg-red-500/15 dark:text-red-300">Abwesend, Vertretung nötig</p>
+                  ) : todayInfo?.override ? (
+                    <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{todayInfo.override.note || 'Abweichend vom Plan'}</p>
+                  ) : (
+                    <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{myDaysThisMonth > 0 ? `Du bist diesen Monat noch ${myDaysThisMonth}× dran` : 'Diesen Monat bist du nicht mehr dran'}</p>
+                  )}
+                </div>
+              </div>
+              <ol className="grid grid-cols-5 gap-2">
+                {upcoming.map((d) => {
+                  const i = dayInfo(d);
+                  const mine = !!i && (i.userId === user?.id || i.profile?.id === user?.id);
+                  return (
+                    <li key={d.toISOString()}>
+                      <button
+                        type="button"
+                        onClick={() => { setSelected(d); setCurrentDate(d); }}
+                        className={cn(
+                          'flex w-full flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition-colors',
+                          mine ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10',
+                        )}
+                      >
+                        <span className={cn('text-xs', mine ? 'font-semibold' : 'text-gray-500 dark:text-gray-400')}>{format(d, 'EEE d.', { locale: de })}</span>
+                        <Avatar name={i?.profile?.full_name || i?.person} src={i?.profile?.avatar_url} size="sm" className={cn(i?.absent && 'opacity-50 grayscale')} />
+                        <span className="w-full truncate text-xs font-semibold">{mine ? 'Du' : i?.person || '–'}</span>
+                        {i?.absent && <span className="text-2xs font-medium text-red-200">abwesend</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </HeroPanel>
         );
       })()}
 

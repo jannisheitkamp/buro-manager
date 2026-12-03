@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui';
 import { PageHeader, Button } from '@/components/ui';
-import { StatusPill } from '@/components/ui/hero';
+import { HeroPanel, StatusPill } from '@/components/ui/hero';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_PUBLIC } from '@/lib/profiles';
 import { Booking } from '@/types';
@@ -186,41 +186,50 @@ export const Bookings = () => {
         const pos = (iso: string) => { const d = parseISO(iso); return Math.min(Math.max(((d.getHours() + d.getMinutes() / 60) - DAY_START) / SPAN, 0), 1) * 100; };
         const nowPos = ((now.getHours() + now.getMinutes() / 60) - DAY_START) / SPAN * 100;
         return (
-          <section className="card px-5 py-4 sm:px-6" aria-label="Besprechungsraum">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className="font-display text-base font-semibold text-gray-900 dark:text-white">Besprechungsraum</p>
-              {isToday ? (
-                <span className={current ? 'rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}>
-                  {current ? 'Belegt' : 'Frei'}
-                </span>
-              ) : (
-                <span className="text-sm text-gray-500 dark:text-gray-400">{format(selectedDate, 'EEEE d. MMMM', { locale: de })} · {bookings.length} {bookings.length === 1 ? 'Buchung' : 'Buchungen'}</span>
-              )}
-              <p className="min-w-0 flex-1 truncate text-sm text-gray-500 dark:text-gray-400">
-                {current ? <>bis {format(parseISO(current.end_time), 'HH:mm')}: {current.title}, {current.profiles?.full_name?.split(' ')[0]}</>
-                  : next ? <>Nächste Buchung um {format(parseISO(next.start_time), 'HH:mm')}: {next.title}</>
-                  : isToday ? 'Heute keine weiteren Buchungen.' : 'Den ganzen Tag frei.'}
-              </p>
-            </div>
-            <div className="relative mt-4 h-10 rounded-xl bg-gray-100 dark:bg-white/5">
-              {sorted.map(b => (
-                <div
-                  key={b.id}
-                  title={`${format(parseISO(b.start_time), 'HH:mm')}–${format(parseISO(b.end_time), 'HH:mm')} ${b.title}`}
-                  className={b.user_id === user?.id ? 'absolute inset-y-1.5 overflow-hidden rounded-lg bg-brand-600 px-2 py-1 text-2xs font-semibold text-white' : 'absolute inset-y-1.5 overflow-hidden rounded-lg bg-brand-300/80 px-2 py-1 text-2xs font-semibold text-brand-950'}
-                  style={{ left: `${pos(b.start_time)}%`, width: `${Math.max(pos(b.end_time) - pos(b.start_time), 1.5)}%` }}
-                >
-                  <span className="block truncate">{b.title}</span>
-                </div>
-              ))}
-              {isToday && nowPos > 0 && nowPos < 100 && (
-                <div className="absolute -inset-y-1 w-0.5 rounded bg-red-500" style={{ left: `${nowPos}%` }} aria-hidden />
+          <HeroPanel aria-label="Besprechungsraum">
+            <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+              <div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Besprechungsraum{isToday ? ', jetzt' : `, ${format(selectedDate, 'EEEE d. MMMM', { locale: de })}`}</p>
+                {isToday ? (
+                  <p className={current ? 'mt-1.5 font-display text-6xl font-semibold leading-none tracking-tight text-brand-600 dark:text-brand-400' : 'mt-1.5 font-display text-6xl font-semibold leading-none tracking-tight text-emerald-600 dark:text-emerald-400'}>
+                    {current ? 'Belegt' : 'Frei'}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 font-display text-6xl font-semibold leading-none tracking-tight">{bookings.length} {bookings.length === 1 ? 'Buchung' : 'Buchungen'}</p>
+                )}
+                <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
+                  {current ? <>bis {format(parseISO(current.end_time), 'HH:mm')}: {current.title}, {current.profiles?.full_name?.split(' ')[0]}</>
+                    : next ? <>Nächste Buchung um {format(parseISO(next.start_time), 'HH:mm')}: {next.title}</>
+                    : isToday ? 'Heute keine weiteren Buchungen.' : 'Den ganzen Tag frei.'}
+                </p>
+              </div>
+              {!current && (
+                <button type="button" onClick={() => setIsModalOpen(true)} className="inline-flex items-center gap-2 self-start rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white  hover:bg-brand-700 sm:self-auto">
+                  <Plus className="h-4 w-4" /> Jetzt buchen
+                </button>
               )}
             </div>
-            <div className="tabular mt-2 flex justify-between text-2xs text-gray-400">
-              {Array.from({ length: SPAN / 2 + 1 }, (_, i) => <span key={i}>{DAY_START + i * 2}:00</span>)}
+            <div className="border-t border-gray-200 dark:border-white/10 px-6 pb-6 pt-5 sm:px-8">
+              <div className="relative h-12 rounded-xl bg-gray-100 dark:bg-white/5 ring-1 ring-gray-200 dark:ring-white/10">
+                {sorted.map(b => (
+                  <div
+                    key={b.id}
+                    title={`${format(parseISO(b.start_time), 'HH:mm')}–${format(parseISO(b.end_time), 'HH:mm')} ${b.title}`}
+                    className={b.user_id === user?.id ? 'absolute inset-y-1.5 overflow-hidden rounded-lg bg-brand-600 px-2 py-1 text-2xs font-semibold text-white' : 'absolute inset-y-1.5 overflow-hidden rounded-lg bg-brand-300/80 px-2 py-1 text-2xs font-semibold text-brand-950'}
+                    style={{ left: `${pos(b.start_time)}%`, width: `${Math.max(pos(b.end_time) - pos(b.start_time), 1.5)}%` }}
+                  >
+                    <span className="block truncate">{b.title}</span>
+                  </div>
+                ))}
+                {isToday && nowPos > 0 && nowPos < 100 && (
+                  <div className="absolute -inset-y-1 w-0.5 rounded bg-white " style={{ left: `${nowPos}%` }} aria-hidden />
+                )}
+              </div>
+              <div className="tabular mt-2 flex justify-between text-2xs text-gray-500 dark:text-gray-400">
+                {Array.from({ length: SPAN / 2 + 1 }, (_, i) => <span key={i}>{DAY_START + i * 2}:00</span>)}
+              </div>
             </div>
-          </section>
+          </HeroPanel>
         );
       })()}
 

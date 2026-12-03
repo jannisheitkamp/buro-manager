@@ -3,11 +3,11 @@ import { ContractDocuments } from '@/components/ContractDocuments';
 import { DOC_KINDS, uploadContractDocument, type DocKind } from '@/lib/contractDocuments';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Menu as MenuRoot, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { Plus, Search, FileText, Trash2, Pencil, FileDown, Trophy, LayoutGrid, Sparkles, Loader2, UploadCloud, FileSpreadsheet, ChevronDown, CalendarRange, Hourglass, ListChecks, X, CalendarClock, Check, Percent } from 'lucide-react';
+import { Plus, Search, FileText, Trash2, Pencil, FileDown,  Sparkles, Loader2, UploadCloud, FileSpreadsheet, ChevronDown, CalendarRange, Hourglass, ListChecks, X, CalendarClock, Check } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { Modal } from '@/components/Modal';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -72,7 +72,10 @@ export const Production = () => {
   const [reportMonth, setReportMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [reportScope, setReportScope] = useState<'me' | 'team'>('me');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'personal' | 'leaderboard' | 'rates'>(() => (new URLSearchParams(window.location.search).get('tab') === 'rates' ? 'rates' : 'personal'));
+  // Ansicht kommt aus der Adresse (?tab=leaderboard / ?tab=rates), die Tabs oben schalten um
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const viewMode: 'personal' | 'leaderboard' | 'rates' = tabParam === 'rates' ? 'rates' : tabParam === 'leaderboard' ? 'leaderboard' : 'personal';
   const thisYear = new Date().getFullYear();
   // Angezeigtes Jahr (auch Vorjahre); 'all' = alle Jahre
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(thisYear);
@@ -753,15 +756,6 @@ export const Production = () => {
             description="Verträge erfassen, Provision und Lebenswerte im Blick behalten."
             actions={
                 <>
-                    <Segmented
-                        value={viewMode}
-                        onChange={(v) => setViewMode(v as 'personal' | 'leaderboard' | 'rates')}
-                        options={[
-                            { value: 'personal', label: 'Meine', icon: LayoutGrid },
-                            { value: 'leaderboard', label: 'Rangliste', icon: Trophy },
-                            { value: 'rates', label: 'Provisionssätze', icon: Percent },
-                        ]}
-                    />
                     <select
                         aria-label="Jahr"
                         value={String(selectedYear)}

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu as MenuRoot, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { Bot, LogOut, Menu, Moon, Search, Sun, X, UserCircle, Shield } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -123,7 +123,7 @@ const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: numbe
 
 /** Tabs mit den Seiten des aktuellen Bereichs */
 const SectionTabs = () => {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const visible = useVisibleItems();
   const group = findGroup(pathname);
   const items = group ? visible(group) : [];
@@ -131,11 +131,12 @@ const SectionTabs = () => {
   return (
     <nav className="no-scrollbar mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8" aria-label={`${group!.label}: Seiten`}>
       {items.map((item) => {
-        const active = isActivePath(pathname, item.href);
+        const active = isActivePath(pathname, item.href, search);
         return (
-          <NavLink
+          <Link
             key={item.href}
             to={item.href}
+            aria-current={active ? 'page' : undefined}
             className={cn(
               'relative shrink-0 whitespace-nowrap px-3 pb-3 pt-1 text-sm font-medium transition-colors',
               active ? 'text-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white',
@@ -143,7 +144,7 @@ const SectionTabs = () => {
           >
             {item.name}
             {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-brand-600 dark:bg-brand-400" aria-hidden />}
-          </NavLink>
+          </Link>
         );
       })}
     </nav>

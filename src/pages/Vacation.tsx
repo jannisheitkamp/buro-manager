@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader, Button, EmptyState } from '@/components/ui';
-import { StatusPill, StatStrip } from '@/components/ui/hero';
+import { CountUp, GoalGauge, HeroDivider, HeroPanel, HeroStat, StatusPill } from '@/components/ui/hero';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
 import { Absence } from '@/types';
@@ -154,14 +154,31 @@ export const Vacation = () => {
                     .filter(a => a.status !== 'rejected' && parseISO(a.end_date) >= new Date())
                     .sort((x, y) => x.start_date.localeCompare(y.start_date))[0];
                 return (
-                    <StatStrip
-                      stats={[
-                        { label: `Noch frei in ${currentYear}`, value: `${remainingDays} ${remainingDays === 1 ? 'Tag' : 'Tage'}`, tone: remainingDays > 0 ? 'accent' : 'bad' },
-                        { label: `Jahresurlaub ${currentYear}`, value: `${total} Tage`, hint: carryover > 0 ? `davon ${carryover} aus ${currentYear - 1}` : undefined },
-                        { label: 'Genutzt oder geplant', value: `${usedDays} Tage`, hint: `${usedPct} %${usedPct > yearPassed * 100 + 10 ? ', schneller als das Jahr' : ''}` },
-                        { label: 'Nächster Urlaub', value: nextTrip ? format(parseISO(nextTrip.start_date), 'd. MMMM', { locale: de }) : '–', hint: nextTrip?.status === 'pending' ? 'noch offen' : nextTrip ? undefined : 'Noch nichts geplant' },
-                      ]}
-                    />
+                    <HeroPanel aria-label={`Urlaub ${currentYear}`}>
+                        <div className="grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_18rem]">
+                            <div>
+                                <p className="text-sm text-gray-500 dark:text-gray-400">Noch frei in {currentYear}</p>
+                                <p className={cn('mt-1.5 font-display font-semibold leading-[0.9] tracking-tight', remainingDays > 0 ? 'text-gray-900 dark:text-white' : 'text-red-600 dark:text-red-400')}>
+                                    <CountUp value={remainingDays} format={Number.isInteger(remainingDays) ? 'int' : 'dec'} className="text-5xl sm:text-6xl" />
+                                    <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{remainingDays === 1 ? 'Tag' : 'Tage'}</span>
+                                </p>
+                                <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
+                                    {nextTrip
+                                        ? <>Nächster Urlaub: <strong className="font-semibold text-brand-600 dark:text-brand-400">{format(parseISO(nextTrip.start_date), 'd. MMMM', { locale: de })}</strong>{nextTrip.status === 'pending' && ' (noch offen)'}</>
+                                        : remainingDays > 0 ? 'Noch nichts geplant. Zeit für eine Pause?' : 'Alles verplant.'}
+                                </p>
+                            </div>
+                            <div className="text-center">
+                                <GoalGauge pct={usedPct} expected={yearPassed} caption="genutzt oder geplant" />
+                            </div>
+                        </div>
+                        <HeroDivider />
+                        <dl className="grid grid-cols-3 gap-6 px-6 py-5 sm:px-8">
+                            <HeroStat label={`Jahresurlaub ${currentYear}`} value={`${total} Tage`} hint={carryover > 0 ? `davon ${carryover} aus ${currentYear - 1}` : undefined} />
+                            <HeroStat label="Genutzt oder geplant" value={`${usedDays} Tage`} />
+                            <HeroStat label="Verbleibend" value={`${remainingDays} Tage`} accent={remainingDays > 0} />
+                        </dl>
+                    </HeroPanel>
                 );
             })()}
 
