@@ -5,6 +5,7 @@ import { Button, Field, Segmented } from '@/components/ui';
 import { Modal } from '@/components/Modal';
 import { HOUSING, MARITAL, OCCUPATIONS, PETS, VEHICLES } from '@/lib/gaps';
 import type { Customer, InputChange } from './shared';
+import { IdScan } from './IdScan';
 
 const EMPTY_FORM = {
   customer_type: 'person' as 'person' | 'company',
@@ -125,6 +126,10 @@ export function CustomerFormModal({
             </>
           ) : (
             <>
+              <IdScan
+                current={{ last_name: form.last_name, first_name: form.first_name, birth_date: form.birth_date, address: form.address }}
+                onApply={(f) => setForm((prev) => ({ ...prev, ...f }))}
+              />
               <Field label="Nachname" htmlFor="cf-last"><input id="cf-last" required value={form.last_name} onChange={set('last_name')} className="input" /></Field>
               <Field label="Vorname" htmlFor="cf-first"><input id="cf-first" value={form.first_name} onChange={set('first_name')} className="input" /></Field>
               <Field label="Geburtstag" htmlFor="cf-birth"><input id="cf-birth" type="date" value={form.birth_date} onChange={set('birth_date')} className="input" /></Field>

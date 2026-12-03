@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FileText, Loader2, Trash2, Upload } from 'lucide-react';
+import { FileText, Loader2, ScanLine, Trash2, Upload } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
 import { DOC_KINDS, kindLabel, uploadContractDocument, openContractDocument, type DocKind } from '@/lib/contractDocuments';
 import { useStore } from '@/store/useStore';
 import { cn } from '@/utils/cn';
+import { DocumentScanner } from '@/components/scan/DocumentScanner';
 
 export type ContractDocument = {
   id: string;
@@ -24,6 +25,7 @@ export const ContractDocuments = ({ entryId, compact = false }: { entryId: strin
   const [loading, setLoading] = useState(true);
   const [kind, setKind] = useState<DocKind>('police');
   const [uploading, setUploading] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -88,12 +90,17 @@ export const ContractDocuments = ({ entryId, compact = false }: { entryId: strin
             <option key={k.value} value={k.value}>{k.label}</option>
           ))}
         </select>
+        <button type="button" onClick={() => setScanning(true)} className="btn-secondary btn-sm">
+          <ScanLine className="h-3.5 w-3.5" />
+          Scannen
+        </button>
         <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="btn-secondary btn-sm">
           {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           Hochladen
         </button>
         <input ref={inputRef} type="file" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
       </div>
+      <DocumentScanner open={scanning} onClose={() => setScanning(false)} target={{ customerId: '', entryId }} targetLabel="diesem Vertrag" defaultKind={kind} onSaved={load} />
     </div>
   );
 };

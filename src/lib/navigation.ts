@@ -17,6 +17,7 @@ import {
   UserCircle,
   Contact,
   BookOpen,
+  Inbox,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -49,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { name: 'Leads', href: '/leads', icon: Kanban, keywords: 'pipeline interessenten' },
       { name: 'Kunden', href: '/customers', icon: Contact, keywords: 'kundenakte fristen wiedervorlage kündigung wechselstichtag lücken' },
+      { name: 'Eingang', href: '/eingang', icon: Inbox, keywords: 'scannen scan teilen dokumente fotos whatsapp pdf ausweis' },
       { name: 'Produktion', href: '/production', icon: TrendingUp, keywords: 'umsatz provision verträge lebenswerte' },
     ],
   },

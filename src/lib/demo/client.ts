@@ -30,9 +30,20 @@ const KEYS: Record<string, string[]> = {
   production_lv_snapshots: ['user_id', 'month'],
   vacation_carryover: ['user_id', 'year'],
   calendar_tokens: ['user_id'],
+  share_tokens: ['user_id'],
   insurer_addresses: ['name'],
 };
 const keyOf = (t: string) => KEYS[t] || ['id'];
+
+// Speicher-Dateien der Demo
+const files = new Map<string, Blob>();
+const urls = new Map<string, string>();
+const fileUrl = (path: string) => {
+  const f = files.get(path);
+  if (!f) return PIXEL;
+  if (!urls.has(path)) urls.set(path, URL.createObjectURL(f));
+  return urls.get(path)!;
+};
 
 // Wie der Trigger training_reports_stamp: Zeitstempel setzt der Server
 const stampReport = (r: Row, oldStatus: string | null) => {
@@ -218,6 +229,7 @@ class Query implements PromiseLike<Result> {
         // Wie die berechnete Spalte in der Datenbank
         if (t === 'customers') v.name_key = nameKey(v.last_name, v.first_name);
         if (t === 'training_reports') stampReport(v, null);
+        if ((t === 'share_tokens' || t === 'calendar_tokens') && !v.token) v.token = uuid();
         const key = keyOf(t);
         const existing = rows.find((r) => key.every((k) => String(r[k]) === String(v[k])));
         if (existing) {
@@ -456,13 +468,20 @@ export const createDemoClient = (): any => {
     },
   },
   storage: {
+    // Hochgeladene Dateien bleiben bis zum Neuladen im Speicher, damit Öffnen und Weiterverarbeiten gehen
     from: () => ({
-      upload: async (path: string) => ({ data: { path }, error: null }),
-      remove: async () => ({ data: [], error: null }),
-      createSignedUrl: async () => ({ data: { signedUrl: PIXEL }, error: null }),
-      createSignedUrls: async (paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: PIXEL })), error: null }),
+      upload: async (path: string, file?: Blob) => {
+        if (file instanceof Blob) files.set(path, file);
+        return { data: { path }, error: null };
+      },
+      remove: async (paths: string[] = []) => {
+        paths.forEach((p) => files.delete(p));
+        return { data: [], error: null };
+      },
+      createSignedUrl: async (path: string) => ({ data: { signedUrl: fileUrl(path) }, error: null }),
+      createSignedUrls: async (paths: string[]) => ({ data: paths.map((p) => ({ path: p, signedUrl: fileUrl(p) })), error: null }),
       getPublicUrl: () => ({ data: { publicUrl: PIXEL } }),
-      download: async () => ({ data: new Blob(), error: null }),
+      download: async (path: string) => ({ data: files.get(path) || new Blob(), error: null }),
     }),
   },
   functions: { invoke: async () => ({ data: null, error: { message: 'In der Demo nicht verfügbar.' } }) },
