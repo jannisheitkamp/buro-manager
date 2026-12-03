@@ -5,6 +5,7 @@ import { Button } from '@/components/ui';
 import { StatusPill, Tag } from '@/components/ui/hero';
 import { ContractDocuments } from '@/components/ContractDocuments';
 import { CustomerHistory } from './CustomerHistory';
+import { CustomerDocuments } from './CustomerDocuments';
 import { CustomerUpdatePanel } from './CustomerUpdatePanel';
 import { CancellationModal } from './CancellationModal';
 import { exportCustomerPdf } from './customerPdf';
@@ -150,6 +151,8 @@ export function CustomerDetail({
   <CustomerUpdatePanel customer={c} canEdit={canEdit} onApplied={() => { setHistoryKey((k) => k + 1); onReload(); }} />
 
   <CustomerHistory key={historyKey} customerId={c.id} names={names} isAdmin={isAdmin} />
+
+  <CustomerDocuments customerId={c.id} customerName={r.name} canEdit={canEdit} />
 
   {/* Verträge */}
   {r.entries.length > 0 && (

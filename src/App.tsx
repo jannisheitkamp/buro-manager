@@ -36,6 +36,7 @@ const Onboarding = page(() => import('@/pages/Onboarding'), 'Onboarding');
 const MfaSetup = page(() => import('@/pages/MfaSetup'), 'MfaSetup');
 const MfaVerify = page(() => import('@/pages/MfaVerify'), 'MfaVerify');
 const PhoneCalls = page(() => import('@/pages/PhoneCalls'), 'PhoneCalls');
+const Inbox = page(() => import('@/pages/Inbox'), 'Inbox');
 const IncomingCallHandler = page(() => import('@/pages/IncomingCallHandler'), 'IncomingCallHandler');
 
 const PendingApproval = () => {
@@ -137,6 +138,8 @@ function App() {
                   <Route path="/documents" element={<Documents />} />
                   <Route path="/training" element={<Training />} />
                   <Route path="/calls" element={<PhoneCalls />} />
+                  <Route path="/eingang" element={<Inbox />} />
+                  <Route path="/eingang/teilen" element={<Navigate to="/eingang?geteilt=1" replace />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   {/* Alte Links weiterleiten */}
                   <Route path="/callbacks" element={<Navigate to="/calls?tab=tasks" replace />} />

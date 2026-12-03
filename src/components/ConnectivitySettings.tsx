@@ -6,6 +6,7 @@ import { useStore } from '@/store/useStore';
 import { usePush } from '@/hooks/usePush';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { Badge, Button, Card, CardHeader } from '@/components/ui';
+import { ShareSettings } from '@/components/ShareSettings';
 
 const FEED_BASE = `${supabaseUrl}/functions/v1/calendar-feed`;
 
@@ -130,6 +131,7 @@ export const ConnectivitySettings = () => {
           </div>
         )}
       </Card>
+      <ShareSettings />
     </div>
   );
 };

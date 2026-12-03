@@ -47,6 +47,21 @@ const usePendingApprovals = (isAdmin: boolean) => {
   return count;
 };
 
+/** Dateien im eigenen Eingang, neu gezählt bei jedem Seitenwechsel */
+const useInboxCount = (pathname: string) => {
+  const userId = useStore((s) => s.user?.id);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!userId) return;
+    supabase
+      .from('share_inbox')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .then(({ count }) => setCount(count || 0));
+  }, [userId, pathname]);
+  return count;
+};
+
 /* ------------------------------------------------------------------ */
 
 const SidebarLink = ({ item, badge, onNavigate }: { item: NavItem; badge?: number; onNavigate?: () => void }) => {
@@ -77,7 +92,7 @@ const SidebarLink = ({ item, badge, onNavigate }: { item: NavItem; badge?: numbe
   );
 };
 
-const Sidebar = ({ pendingCount, onNavigate }: { pendingCount: number; onNavigate?: () => void }) => {
+const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: number; inboxCount: number; onNavigate?: () => void }) => {
   const isAdmin = useStore((s) => s.profile?.roles?.includes('admin'));
   const showTraining = useTrainingAccess();
   return (
@@ -97,7 +112,7 @@ const Sidebar = ({ pendingCount, onNavigate }: { pendingCount: number; onNavigat
                   key={item.href}
                   item={item}
                   onNavigate={onNavigate}
-                  badge={item.href === '/directory' && isAdmin ? pendingCount : undefined}
+                  badge={item.href === '/directory' && isAdmin ? pendingCount : item.href === '/eingang' ? inboxCount : undefined}
                 />
               ))}
             </div>
@@ -260,6 +275,7 @@ export const Layout = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const isAdmin = !!profile?.roles?.includes('admin');
   const pendingCount = usePendingApprovals(isAdmin);
+  const inboxCount = useInboxCount(location.pathname);
 
   useNotifications();
 
@@ -287,7 +303,7 @@ export const Layout = () => {
 
       {/* Seitenleiste Desktop */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block">
-        <Sidebar pendingCount={pendingCount} />
+        <Sidebar pendingCount={pendingCount} inboxCount={inboxCount} />
       </aside>
 
       {/* Seitenleiste Mobil */}
@@ -295,7 +311,7 @@ export const Layout = () => {
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div className="absolute inset-0 animate-fade-in bg-gray-950/50" onClick={() => setMenuOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] animate-[pop-in_180ms_ease-out] shadow-2xl">
-            <Sidebar pendingCount={pendingCount} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar pendingCount={pendingCount} inboxCount={inboxCount} onNavigate={() => setMenuOpen(false)} />
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
