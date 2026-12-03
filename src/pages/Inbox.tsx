@@ -12,7 +12,7 @@ import { DocumentScanner } from '@/components/scan/DocumentScanner';
 import { CustomerPicker } from '@/components/customers/CustomerPicker';
 import { useCustomerDirectory } from '@/components/customers/useCustomerDirectory';
 import { DOC_KINDS } from '@/lib/contractDocuments';
-import { assignInboxItem, CUSTOMER_DOC_KINDS, discardInboxItem, downloadStored, importSharedFiles, uploadToInbox, type CustomerDocKind, type InboxItem } from '@/lib/documentInbox';
+import { assignInboxItem, CUSTOMER_DOC_KINDS, discardInboxItem, discardSharedFiles, downloadStored, importSharedFiles, pendingSharedFiles, uploadToInbox, type CustomerDocKind, type InboxItem } from '@/lib/documentInbox';
 import { detectDocument, loadImage, pagesToPdf, renderPage, scanFileName } from '@/lib/scan';
 import { cn } from '@/utils/cn';
 
@@ -31,6 +31,7 @@ export function Inbox() {
   const [scanning, setScanning] = useState(false);
   const [assigning, setAssigning] = useState<InboxItem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shared, setShared] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -47,17 +48,25 @@ export function Inbox() {
     }
   }, []);
 
-  // Vom Android-Teilen-Menü übergebene Dateien zuerst hochladen
+  // Vom Android-Teilen-Menü übergebene Dateien erst nach Bestätigung hochladen
+  // (so kann keine fremde Webseite unbemerkt Dateien in den Eingang schieben)
   useEffect(() => {
     if (!userId) return;
-    (async () => {
-      const n = await importSharedFiles(userId).catch(() => 0);
-      if (n) toast.success(n === 1 ? 'Geteilte Datei ist im Eingang' : `${n} geteilte Dateien sind im Eingang`);
-      if (params.has('geteilt')) setParams({}, { replace: true });
-      load();
-    })();
+    pendingSharedFiles().then(setShared).catch(() => setShared([]));
+    if (params.has('geteilt')) setParams({}, { replace: true });
+    load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, load]);
+
+  const acceptShared = async () => {
+    if (!userId) return;
+    setBusy(true);
+    const n = await importSharedFiles(userId).catch(() => 0);
+    setBusy(false);
+    setShared(await pendingSharedFiles().catch(() => []));
+    if (n) toast.success(n === 1 ? 'Geteilte Datei ist im Eingang' : `${n} geteilte Dateien sind im Eingang`);
+    load();
+  };
 
   const upload = async (files: FileList | null) => {
     if (!files?.length || !userId) return;
@@ -133,6 +142,18 @@ export function Inbox() {
           </div>
         }
       />
+
+      {shared.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm dark:border-amber-800 dark:bg-amber-900/20">
+          <span className="min-w-0 text-amber-900 dark:text-amber-100">
+            <b>{shared.length === 1 ? '1 geteilte Datei' : `${shared.length} geteilte Dateien`}</b> übernehmen? <span className="text-amber-800/80 dark:text-amber-200/80">{shared.slice(0, 3).join(', ')}{shared.length > 3 ? ' …' : ''}</span>
+          </span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={async () => { await discardSharedFiles(); setShared([]); }}>Verwerfen</Button>
+            <Button size="sm" icon={Check} loading={busy} onClick={acceptShared}>Übernehmen</Button>
+          </div>
+        </div>
+      )}
 
       {chosen.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm dark:border-brand-800 dark:bg-brand-900/30">

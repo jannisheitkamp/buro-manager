@@ -90,6 +90,22 @@ export async function downloadStored(path: string): Promise<Blob> {
 
 export const SHARE_CACHE = 'share-target';
 
+/** Wartende geteilte Dateien (nur Namen), zum Bestätigen vor dem Hochladen */
+export async function pendingSharedFiles(): Promise<string[]> {
+  if (typeof caches === 'undefined') return [];
+  const cache = await caches.open(SHARE_CACHE);
+  const names: string[] = [];
+  for (const req of await cache.keys()) {
+    const res = await cache.match(req);
+    if (res) names.push(decodeURIComponent(res.headers.get('x-file-name') || 'Geteilt'));
+  }
+  return names;
+}
+
+export async function discardSharedFiles() {
+  if (typeof caches !== 'undefined') await caches.delete(SHARE_CACHE);
+}
+
 /** Über das Android-Teilen-Menü empfangene Dateien (vom Service Worker zwischengelegt) in den Eingang laden */
 export async function importSharedFiles(userId: string): Promise<number> {
   if (typeof caches === 'undefined') return 0;

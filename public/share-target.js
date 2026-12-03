@@ -4,8 +4,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'POST' || url.pathname !== '/eingang/teilen') return;
   // Echte Aufrufe aus dem Teilen-Menü kommen mit „none“. Formulare fremder Webseiten nicht annehmen.
+  // Zusätzlich lädt /eingang nichts hoch, bevor die Person „Übernehmen“ tippt.
   const site = event.request.headers.get('sec-fetch-site');
-  if (site && site !== 'none' && site !== 'same-origin') {
+  if (site === 'cross-site' || site === 'same-site') {
     event.respondWith(Response.redirect('/eingang', 303));
     return;
   }
