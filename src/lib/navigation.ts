@@ -18,6 +18,8 @@ import {
   Contact,
   BookOpen,
   Inbox,
+  Sun,
+  Building2,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -30,41 +32,51 @@ export type NavItem = {
   training?: boolean;
 };
 
+/** Ein Bereich in der Seitenleiste; seine Seiten erscheinen oben als Tabs. */
 export type NavGroup = {
   label: string;
+  icon: LucideIcon;
   items: NavItem[];
 };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Heute',
-    items: [
-      { name: 'Übersicht', href: '/', icon: LayoutDashboard, keywords: 'dashboard start home' },
-      { name: 'Empfang', href: '/reception', icon: Headset, keywords: 'rezeption plan' },
-      { name: 'Anrufe', href: '/calls', icon: Phone, keywords: 'telefon rückruf wiedervorlage callback' },
-      { name: 'Pakete', href: '/parcels', icon: Package, keywords: 'post lieferung' },
-    ],
+    icon: Sun,
+    items: [{ name: 'Übersicht', href: '/', icon: LayoutDashboard, keywords: 'dashboard start home heute' }],
   },
   {
-    label: 'Kunden & Umsatz',
+    label: 'Kunden',
+    icon: Contact,
     items: [
-      { name: 'Leads', href: '/leads', icon: Kanban, keywords: 'pipeline interessenten' },
       { name: 'Kunden', href: '/customers', icon: Contact, keywords: 'kundenakte fristen wiedervorlage kündigung wechselstichtag lücken' },
+      { name: 'Leads', href: '/leads', icon: Kanban, keywords: 'pipeline interessenten' },
       { name: 'Eingang', href: '/eingang', icon: Inbox, keywords: 'scannen scan teilen dokumente fotos whatsapp pdf ausweis' },
       { name: 'Produktion', href: '/production', icon: TrendingUp, keywords: 'umsatz provision verträge lebenswerte' },
     ],
   },
   {
-    label: 'Planung',
+    label: 'Büro',
+    icon: Building2,
     items: [
-      { name: 'Kalender', href: '/general-calendar', icon: CalendarDays, keywords: 'termine' },
-      { name: 'Abwesenheiten', href: '/calendar', icon: CalendarOff, keywords: 'urlaub krank seminar schule' },
-      { name: 'Urlaubskonto', href: '/vacation', icon: Palmtree, keywords: 'resturlaub tage' },
+      { name: 'Anrufe', href: '/calls', icon: Phone, keywords: 'telefon rückruf wiedervorlage callback' },
+      { name: 'Empfang', href: '/reception', icon: Headset, keywords: 'rezeption plan' },
+      { name: 'Pakete', href: '/parcels', icon: Package, keywords: 'post lieferung' },
       { name: 'Räume', href: '/bookings', icon: DoorOpen, keywords: 'buchungen besprechung' },
     ],
   },
   {
+    label: 'Planung',
+    icon: CalendarDays,
+    items: [
+      { name: 'Kalender', href: '/general-calendar', icon: CalendarDays, keywords: 'termine' },
+      { name: 'Abwesenheiten', href: '/calendar', icon: CalendarOff, keywords: 'urlaub krank seminar schule' },
+      { name: 'Urlaubskonto', href: '/vacation', icon: Palmtree, keywords: 'resturlaub tage' },
+    ],
+  },
+  {
     label: 'Team',
+    icon: Users,
     items: [
       { name: 'Schwarzes Brett', href: '/board', icon: ClipboardList, keywords: 'pinnwand news' },
       { name: 'Umfragen', href: '/polls', icon: BarChart2, keywords: 'abstimmung' },
@@ -78,14 +90,13 @@ export const NAV_GROUPS: NavGroup[] = [
 export const ADMIN_ITEM: NavItem = { name: 'Verwaltung', href: '/admin', icon: Shield, keywords: 'admin' };
 export const PROFILE_ITEM: NavItem = { name: 'Mein Profil', href: '/profile', icon: UserCircle, keywords: 'einstellungen konto' };
 
-export const MOBILE_TABS: NavItem[] = [
-  NAV_GROUPS[0].items[0],
-  NAV_GROUPS[0].items[2],
-  NAV_GROUPS[1].items[1],
-  NAV_GROUPS[2].items[0],
-];
 
 export const ALL_NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), PROFILE_ITEM, ADMIN_ITEM];
 
 export const findNavItem = (pathname: string) =>
   ALL_NAV_ITEMS.find((i) => (i.href === '/' ? pathname === '/' : pathname.startsWith(i.href)));
+
+export const isActivePath = (pathname: string, href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+
+/** Bereich, zu dem die aktuelle Seite gehört */
+export const findGroup = (pathname: string) => NAV_GROUPS.find((g) => g.items.some((i) => isActivePath(pathname, i.href)));

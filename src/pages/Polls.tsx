@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Avatar } from '@/components/ui';
 import { PageHeader, Button, EmptyState } from '@/components/ui';
-import { CountUp, HeroPanel } from '@/components/ui/hero';
+import { StatStrip } from '@/components/ui/hero';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_PUBLIC } from '@/lib/profiles';
 import { useStore } from '@/store/useStore';
@@ -192,22 +192,13 @@ export const Polls = () => {
         const notVoted = open.filter(p => !p.votes?.some(v => v.user_id === user?.id));
         const votes = polls.reduce((a, p) => a + (p.votes?.length || 0), 0);
         return (
-          <HeroPanel aria-label="Umfragen im Überblick">
-            <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
-              <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Wartet auf deine Stimme</p>
-                <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-                  <CountUp value={notVoted.length} className={notVoted.length ? 'text-7xl text-brand-600 dark:text-brand-400 sm:text-8xl' : 'text-5xl sm:text-6xl'} />
-                  <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{notVoted.length === 1 ? 'Umfrage' : 'Umfragen'}</span>
-                </p>
-                <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">{notVoted.length ? `Zuerst: „${notVoted[0].question}“` : 'Du hast überall abgestimmt.'}</p>
-              </div>
-              <dl className="flex gap-8">
-                <div><dt className="text-xs text-gray-500 dark:text-gray-400">Laufend</dt><dd className="tabular font-display text-3xl font-semibold">{open.length}</dd></div>
-                <div><dt className="text-xs text-gray-500 dark:text-gray-400">Stimmen gesamt</dt><dd className="tabular font-display text-3xl font-semibold">{votes}</dd></div>
-              </dl>
-            </div>
-          </HeroPanel>
+          <StatStrip
+            stats={[
+              { label: 'Wartet auf deine Stimme', value: notVoted.length, tone: notVoted.length ? 'accent' : 'default', hint: notVoted.length ? `Zuerst: „${notVoted[0].question}“` : 'Überall abgestimmt' },
+              { label: 'Laufend', value: open.length },
+              { label: 'Stimmen gesamt', value: votes },
+            ]}
+          />
         );
       })()}
 

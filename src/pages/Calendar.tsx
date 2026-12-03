@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { openStoredFile } from '@/lib/storage';
 import { Avatar } from '@/components/ui';
 import { PageHeader, Button } from '@/components/ui';
-import { CountUp, HeroDivider, HeroPanel, HeroStat } from '@/components/ui/hero';
+import { StatStrip } from '@/components/ui/hero';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_COLUMNS } from '@/lib/profiles';
 import { Absence, Profile } from '@/types';
@@ -438,37 +438,14 @@ export const Calendar = () => {
         const awayToday = approvedAbsences.filter((x) => x.start_date <= todayKey && (!x.end_date || x.end_date >= todayKey) || (x.type === 'school' && x.is_recurring));
         const typeLabel: Record<string, string> = { vacation: 'Urlaub', sick_leave: 'Krank', seminar: 'Seminar', school: 'Berufsschule' };
         return (
-          <HeroPanel aria-label="Abwesenheiten heute">
-            <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-center">
-              <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Heute nicht im Büro</p>
-                <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-                  <CountUp value={awayToday.length} className="text-5xl sm:text-6xl" />
-                  <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{awayToday.length === 1 ? 'Person' : 'Personen'}</span>
-                </p>
-                {awayToday.length === 0 && <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">Alle an Deck.</p>}
-              </div>
-              {awayToday.length > 0 && (
-                <ul className="flex flex-wrap gap-3 lg:justify-end">
-                  {awayToday.map((x) => (
-                    <li key={x.id} className="flex items-center gap-3 rounded-2xl bg-gray-100 dark:bg-white/5 py-2 pl-2 pr-4 ring-1 ring-gray-200 dark:ring-white/10">
-                      <Avatar name={x.profiles?.full_name} src={x.profiles?.avatar_url} size="md" />
-                      <span>
-                        <span className="block text-sm font-semibold">{x.profiles?.full_name?.split(' ')[0]}</span>
-                        <span className="block text-xs text-gray-500 dark:text-gray-400">{typeLabel[x.type] || 'Abwesend'}{x.end_date && x.end_date !== todayKey && !x.is_recurring ? ` bis ${format(parseISO(x.end_date), 'd. MMM', { locale: de })}` : ''}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <HeroDivider />
-            <dl className="grid grid-cols-3 gap-6 px-6 py-5 sm:px-8">
-              <HeroStat label="Wartet auf Entscheidung" value={pendingAbsences.length} accent={pendingAbsences.length > 0} />
-              <HeroStat label="Geplant ab heute" value={approvedAbsences.length} />
-              <HeroStat label={`Dein Resturlaub ${currentYear}`} value={`${remainingVacationDays} Tage`} hint={`${usedVacationDays} von ${totalVacationDays} genutzt oder geplant`} />
-            </dl>
-          </HeroPanel>
+          <StatStrip
+            stats={[
+              { label: 'Heute nicht im Büro', value: awayToday.length, hint: awayToday.length ? awayToday.map((x) => `${x.profiles?.full_name?.split(' ')[0]} (${typeLabel[x.type] || 'abwesend'})`).join(', ') : 'Alle an Deck' },
+              { label: 'Wartet auf Entscheidung', value: pendingAbsences.length, tone: pendingAbsences.length ? 'accent' : 'default' },
+              { label: 'Geplant ab heute', value: approvedAbsences.length },
+              { label: `Dein Resturlaub ${currentYear}`, value: `${remainingVacationDays} Tage`, hint: `${usedVacationDays} von ${totalVacationDays} genutzt oder geplant` },
+            ]}
+          />
         );
       })()}
 
