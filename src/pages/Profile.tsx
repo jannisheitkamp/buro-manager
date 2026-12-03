@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Avatar } from '@/components/ui';
 import { PageHeader } from '@/components/ui';
-
+import { HeroDivider, HeroPanel, HeroStat } from '@/components/ui/hero';
 import { ConnectivitySettings } from '@/components/ConnectivitySettings';
 import { supabase, supabaseUrl } from '@/lib/supabase';
 import { getMyWebhookSecret } from '@/lib/profiles';
@@ -259,25 +259,27 @@ export const ProfilePage = () => {
         <div className="mx-auto max-w-4xl space-y-6">
             <PageHeader title="Mein Profil" description="Persönliche Daten, Ziele und Sicherheit." />
 
-            <section className="card flex flex-col gap-5 px-5 py-5 sm:flex-row sm:items-center sm:px-6" aria-label="Dein Profil">
-              <div className="flex min-w-0 flex-1 items-center gap-4">
-                <Avatar name={fullName} src={avatarUrl} size="lg" />
-                <div className="min-w-0">
-                  <h2 className="truncate font-display text-xl font-semibold text-gray-900 dark:text-white">{fullName || 'Ohne Namen'}</h2>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    {agencyNumber && <span>Agenturnummer {agencyNumber}</span>}
-                    {(profile?.roles || []).map(r => (
-                      <span key={r} className="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-600 dark:bg-white/5 dark:text-gray-300">{r === 'admin' ? 'Admin' : r}</span>
-                    ))}
-                  </p>
+            <HeroPanel aria-label="Dein Profil">
+                <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
+                    <Avatar name={fullName} src={avatarUrl} size="xl" className="ring-4 ring-gray-100 dark:ring-gray-700" />
+                    <div className="min-w-0">
+                        <p className="text-sm text-gray-500 dark:text-gray-400">{agencyNumber ? `Agenturnummer ${agencyNumber}` : 'Dein Profil'}</p>
+                        <h2 className="mt-1 truncate font-display text-4xl font-semibold leading-tight tracking-tight">{fullName || 'Ohne Namen'}</h2>
+                        <p className="mt-2 flex flex-wrap gap-1.5">
+                            {(profile?.roles || []).map(r => (
+                                <span key={r} className="rounded-full bg-gray-100 dark:bg-white/5 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-white/10">{r === 'admin' ? 'Admin' : r}</span>
+                            ))}
+                            {badges.length > 0 && <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-semibold text-white">{badges.length} {badges.length === 1 ? 'Auszeichnung' : 'Auszeichnungen'}</span>}
+                        </p>
+                    </div>
                 </div>
-              </div>
-              <dl className="flex gap-8">
-                <div><dt className="text-xs font-medium text-gray-500 dark:text-gray-400">Monatsziel</dt><dd className="tabular mt-0.5 font-display text-lg font-semibold text-gray-900 dark:text-white">{new Intl.NumberFormat('de-DE').format(monthlyGoal)} LW</dd></div>
-                <div><dt className="text-xs font-medium text-gray-500 dark:text-gray-400">Jahresziel</dt><dd className="tabular mt-0.5 font-display text-lg font-semibold text-gray-900 dark:text-white">{new Intl.NumberFormat('de-DE').format(yearlyGoal)} LW</dd></div>
-                <div><dt className="text-xs font-medium text-gray-500 dark:text-gray-400">Urlaubstage</dt><dd className="tabular mt-0.5 font-display text-lg font-semibold text-gray-900 dark:text-white">{totalVacationDays}</dd></div>
-              </dl>
-            </section>
+                <HeroDivider />
+                <dl className="grid grid-cols-3 gap-6 px-6 py-5 sm:px-8">
+                    <HeroStat label="Monatsziel" value={`${new Intl.NumberFormat('de-DE').format(monthlyGoal)} LW`} />
+                    <HeroStat label="Jahresziel" value={`${new Intl.NumberFormat('de-DE').format(yearlyGoal)} LW`} accent />
+                    <HeroStat label="Urlaubstage" value={totalVacationDays} />
+                </dl>
+            </HeroPanel>
 
             {/* Badges Section */}
             {badges.length > 0 && (

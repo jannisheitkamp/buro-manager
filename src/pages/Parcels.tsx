@@ -9,7 +9,7 @@ import { useStore } from '@/store/useStore';
 import { Modal } from '@/components/Modal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { Avatar, Button, EmptyState, Field, PageHeader, Segmented } from '@/components/ui';
-import { RowStripe, StatusPill, StatStrip } from '@/components/ui/hero';
+import { HeroDivider, HeroNumber, HeroPanel, HeroStat, RowStripe, StatusPill } from '@/components/ui/hero';
 import { cn } from '@/utils/cn';
 
 type ParcelRow = {
@@ -257,14 +257,24 @@ export const Parcels = () => {
         />
       </PageHeader>
 
-      <StatStrip
-        stats={[
-          { label: 'Zur Abholung bereit', value: ready.length },
-          { label: 'Für dich bereit', value: mineCount, tone: mineCount ? 'accent' : 'default', onClick: mineCount ? () => setFilter('mine') : undefined },
-          { label: 'Angekündigt', value: expected.length },
-          { label: `Abgeholt, ${COLLECTED_DAYS} Tage`, value: collected.length },
-        ]}
-      />
+      <HeroPanel aria-label="Pakete im Überblick">
+        <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+          <HeroNumber value={ready.length} label="Liegt zur Abholung bereit" unit={ready.length === 1 ? 'Paket' : 'Pakete'} />
+          {mineCount > 0 ? (
+            <button type="button" onClick={() => setFilter('mine')} className="inline-flex items-center gap-2 self-start rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white  hover:bg-brand-700 sm:self-auto">
+              <Package className="h-4 w-4" /> {mineCount} {mineCount === 1 ? 'Paket wartet' : 'Pakete warten'} auf dich
+            </button>
+          ) : (
+            <p className="text-sm text-gray-600 dark:text-gray-300">Für dich liegt gerade nichts da.</p>
+          )}
+        </div>
+        <HeroDivider />
+        <dl className="grid grid-cols-3 gap-6 px-6 py-5 sm:px-8">
+          <HeroStat label="Angekündigt" value={expected.length} />
+          <HeroStat label="Für dich bereit" value={mineCount} accent={mineCount > 0} />
+          <HeroStat label={`Abgeholt, ${COLLECTED_DAYS} Tage`} value={collected.length} />
+        </dl>
+      </HeroPanel>
 
       {loading ? (
         <p className="py-16 text-center text-sm text-gray-500">Pakete werden geladen</p>
