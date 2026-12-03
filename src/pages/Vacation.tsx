@@ -157,14 +157,14 @@ export const Vacation = () => {
                     <HeroPanel aria-label={`Urlaub ${currentYear}`}>
                         <div className="grid items-center gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_18rem]">
                             <div>
-                                <p className="text-sm text-brand-200">Noch frei in {currentYear}</p>
-                                <p className={cn('mt-1.5 font-display font-semibold leading-[0.9] tracking-tight', remainingDays > 0 ? 'text-white' : 'text-red-300')}>
-                                    <CountUp value={remainingDays} format={Number.isInteger(remainingDays) ? 'int' : 'dec'} className="text-7xl sm:text-8xl" />
-                                    <span className="ml-2 text-3xl text-brand-200 sm:text-4xl">{remainingDays === 1 ? 'Tag' : 'Tage'}</span>
+                                <p className="text-sm text-gray-500 dark:text-gray-400">Noch frei in {currentYear}</p>
+                                <p className={cn('mt-1.5 font-display font-semibold leading-[0.9] tracking-tight', remainingDays > 0 ? 'text-gray-900 dark:text-white' : 'text-red-600 dark:text-red-400')}>
+                                    <CountUp value={remainingDays} format={Number.isInteger(remainingDays) ? 'int' : 'dec'} className="text-5xl sm:text-6xl" />
+                                    <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{remainingDays === 1 ? 'Tag' : 'Tage'}</span>
                                 </p>
-                                <p className="mt-4 text-sm text-brand-100">
+                                <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
                                     {nextTrip
-                                        ? <>Nächster Urlaub: <strong className="font-semibold text-amber-300">{format(parseISO(nextTrip.start_date), 'd. MMMM', { locale: de })}</strong>{nextTrip.status === 'pending' && ' (noch offen)'}</>
+                                        ? <>Nächster Urlaub: <strong className="font-semibold text-brand-600 dark:text-brand-400">{format(parseISO(nextTrip.start_date), 'd. MMMM', { locale: de })}</strong>{nextTrip.status === 'pending' && ' (noch offen)'}</>
                                         : remainingDays > 0 ? 'Noch nichts geplant. Zeit für eine Pause?' : 'Alles verplant.'}
                                 </p>
                             </div>

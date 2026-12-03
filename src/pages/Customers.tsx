@@ -313,17 +313,17 @@ export const Customers = () => {
       <HeroPanel aria-label="Kunden im Überblick">
         <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
-            <p className="text-sm text-brand-200">Fristen in den nächsten {REMIND_DAYS / 7} Wochen</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Fristen in den nächsten {REMIND_DAYS / 7} Wochen</p>
             <p className="mt-1.5 font-display font-semibold leading-[0.9] tracking-tight">
-              <CountUp value={due.length} className={cn('text-7xl sm:text-8xl', due.length > 0 && 'text-amber-300')} />
-              <span className="ml-2 text-3xl text-brand-200 sm:text-4xl">{due.length === 1 ? 'Kunde anrufen' : 'Kunden anrufen'}</span>
+              <CountUp value={due.length} className={cn('text-5xl sm:text-6xl', due.length > 0 && 'text-brand-600 dark:text-brand-400')} />
+              <span className="ml-2 text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">{due.length === 1 ? 'Kunde anrufen' : 'Kunden anrufen'}</span>
             </p>
-            <p className="mt-4 text-sm text-brand-100">
+            <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
               {due.length === 0 ? 'Gerade steht keine Frist an.' : 'Leg einen Rückruf an, dann landet er unter Anrufe.'}
             </p>
           </div>
           {kfzDeadline && (
-            <div className="rounded-2xl bg-amber-300 px-5 py-4 text-brand-950 shadow-[0_0_40px_rgba(242,165,65,0.45)]">
+            <div className="rounded-2xl bg-amber-50 px-5 py-4 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/20">
               <p className="text-xs font-semibold">KFZ-Wechselstichtag {format(kfzDeadline, 'd. MMMM', { locale: de })}</p>
               <p className="mt-1 font-display text-3xl font-semibold leading-none">in {kfzDue[0].daysLeft} {kfzDue[0].daysLeft === 1 ? 'Tag' : 'Tagen'}</p>
               <p className="mt-1 text-xs">{kfzDue.length} {kfzDue.length === 1 ? 'KFZ-Vertrag' : 'KFZ-Verträge'} prüfen</p>

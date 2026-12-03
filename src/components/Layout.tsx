@@ -73,18 +73,17 @@ const SidebarLink = ({ item, badge, onNavigate }: { item: NavItem; badge?: numbe
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[0.8125rem] font-medium transition-colors',
-          isActive ? 'bg-white/10 text-white' : 'text-brand-100/70 hover:bg-white/5 hover:text-white',
+          'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-[0.8125rem] font-medium transition-colors',
+          isActive ? 'bg-brand-600 text-white' : 'text-gray-700 hover:bg-black/[0.05] dark:text-gray-300 dark:hover:bg-white/[0.06]',
         )
       }
     >
       {({ isActive }) => (
         <>
-          {isActive && <span className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-amber-400" aria-hidden />}
-          <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-amber-300' : 'text-brand-200/60 group-hover:text-brand-100')} />
+          <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-white' : 'text-brand-600 dark:text-brand-400')} />
           <span className="truncate">{item.name}</span>
           {!!badge && (
-            <span className="tabular ml-auto rounded-md bg-amber-400 px-1.5 text-2xs font-semibold leading-5 text-gray-950">{badge}</span>
+            <span className={cn('tabular ml-auto rounded-full px-1.5 text-2xs font-semibold leading-5', isActive ? 'bg-white/25 text-white' : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200')}>{badge}</span>
           )}
         </>
       )}
@@ -96,7 +95,7 @@ const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: numbe
   const isAdmin = useStore((s) => s.profile?.roles?.includes('admin'));
   const showTraining = useTrainingAccess();
   return (
-    <div className="flex h-full flex-col bg-brand-900 text-white dark:bg-gray-950">
+    <div className="flex h-full flex-col border-r border-black/[0.06] bg-gray-100/80 text-gray-900 backdrop-blur-xl dark:border-white/[0.06] dark:bg-gray-950 dark:text-white">
       <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <img src="/favicon.svg" alt="" className="h-8 w-8" />
         <span className="font-display text-[1.05rem] font-semibold tracking-tight">Büro Manager</span>
@@ -105,7 +104,7 @@ const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: numbe
       <nav className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Hauptnavigation">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="mb-1 px-3 text-2xs font-medium text-brand-200/50">{group.label}</p>
+            <p className="mb-1 px-3 text-2xs font-semibold text-gray-400">{group.label}</p>
             <div className="space-y-0.5">
               {group.items.filter((item) => !item.training || showTraining).map((item) => (
                 <SidebarLink
@@ -120,7 +119,7 @@ const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: numbe
         ))}
         {isAdmin && (
           <div>
-            <p className="mb-1 px-3 text-2xs font-medium text-brand-200/50">Verwaltung</p>
+            <p className="mb-1 px-3 text-2xs font-semibold text-gray-400">Verwaltung</p>
             <SidebarLink item={ADMIN_ITEM} onNavigate={onNavigate} />
           </div>
         )}
@@ -181,7 +180,7 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
   const group = NAV_GROUPS.find((g) => g.items.some((i) => i.href === current?.href));
 
   return (
-    <header className="sticky top-0 z-30 border-b border-gray-200/80 bg-gray-50/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/85">
+    <header className="sticky top-0 z-30 border-b border-gray-200/80 bg-gray-50/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 dark:border-gray-800 dark:bg-gray-900/85">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-8">
         <button type="button" onClick={onOpenMenu} className="btn-icon -ml-2 lg:hidden" aria-label="Menü öffnen">
           <Menu className="h-5 w-5" />
@@ -315,7 +314,7 @@ export const Layout = () => {
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              className="absolute right-3 top-[max(1.1rem,env(safe-area-inset-top))] rounded-lg p-2 text-brand-100 hover:bg-white/10"
+              className="absolute right-3 top-[max(1.1rem,env(safe-area-inset-top))] rounded-lg p-2 text-gray-500 hover:bg-black/5 dark:hover:bg-white/10"
               aria-label="Menü schließen"
             >
               <X className="h-5 w-5" />
@@ -325,7 +324,7 @@ export const Layout = () => {
       )}
 
       {IS_DEMO && (
-        <div className="bg-amber-300 px-4 py-1.5 text-center text-xs font-medium text-brand-950">
+        <div className="border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-center text-xs font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950 dark:text-brand-200">
           Demo mit erfundenen Daten. Klick dich frei durch, nach dem Neuladen ist alles wieder wie am Anfang.
         </div>
       )}

@@ -429,13 +429,13 @@ export const PhoneCalls = () => {
           <div>
             <HeroNumber value={missedOpen + openTasks} label="Wartet auf dich und das Team" unit={missedOpen + openTasks === 1 ? 'Anruf' : 'Anrufe'} />
             <p className="mt-4 flex flex-wrap gap-2 text-sm">
-              {missedOpen > 0 && <button type="button" onClick={() => setActiveTab('live')} className="rounded-full bg-red-500/20 px-3 py-1 font-medium text-red-100 ring-1 ring-red-400/40 hover:bg-red-500/30">{missedOpen} verpasst</button>}
-              {urgentTasks > 0 && <button type="button" onClick={() => setActiveTab('tasks')} className="rounded-full bg-amber-300 px-3 py-1 font-semibold text-brand-950 hover:bg-amber-200">{urgentTasks} dringend</button>}
-              {missedOpen + openTasks === 0 && <span className="text-brand-100">Alles abgearbeitet. Stark.</span>}
+              {missedOpen > 0 && <button type="button" onClick={() => setActiveTab('live')} className="rounded-full bg-red-50 px-3 py-1 font-medium text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300">{missedOpen} verpasst</button>}
+              {urgentTasks > 0 && <button type="button" onClick={() => setActiveTab('tasks')} className="rounded-full bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">{urgentTasks} dringend</button>}
+              {missedOpen + openTasks === 0 && <span className="text-gray-600 dark:text-gray-300">Alles abgearbeitet. Stark.</span>}
             </p>
           </div>
           <div>
-            <p className="mb-1 text-xs text-brand-200">Eingang der letzten 14 Tage</p>
+            <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">Eingang der letzten 14 Tage</p>
             <HeroBars bars={callBars} height="h-28" />
           </div>
         </div>

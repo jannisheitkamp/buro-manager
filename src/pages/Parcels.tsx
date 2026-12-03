@@ -261,11 +261,11 @@ export const Parcels = () => {
         <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
           <HeroNumber value={ready.length} label="Liegt zur Abholung bereit" unit={ready.length === 1 ? 'Paket' : 'Pakete'} />
           {mineCount > 0 ? (
-            <button type="button" onClick={() => setFilter('mine')} className="inline-flex items-center gap-2 self-start rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-brand-950 shadow-[0_0_30px_rgba(242,165,65,0.45)] hover:bg-amber-200 sm:self-auto">
+            <button type="button" onClick={() => setFilter('mine')} className="inline-flex items-center gap-2 self-start rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white  hover:bg-brand-700 sm:self-auto">
               <Package className="h-4 w-4" /> {mineCount} {mineCount === 1 ? 'Paket wartet' : 'Pakete warten'} auf dich
             </button>
           ) : (
-            <p className="text-sm text-brand-100">Für dich liegt gerade nichts da.</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300">Für dich liegt gerade nichts da.</p>
           )}
         </div>
         <HeroDivider />

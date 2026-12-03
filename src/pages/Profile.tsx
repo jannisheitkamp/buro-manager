@@ -261,15 +261,15 @@ export const ProfilePage = () => {
 
             <HeroPanel aria-label="Dein Profil">
                 <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
-                    <Avatar name={fullName} src={avatarUrl} size="xl" className="ring-4 ring-amber-300/80 ring-offset-4 ring-offset-brand-900 dark:ring-offset-brand-950" />
+                    <Avatar name={fullName} src={avatarUrl} size="xl" className="ring-4 ring-gray-100 dark:ring-gray-700" />
                     <div className="min-w-0">
-                        <p className="text-sm text-brand-200">{agencyNumber ? `Agenturnummer ${agencyNumber}` : 'Dein Profil'}</p>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">{agencyNumber ? `Agenturnummer ${agencyNumber}` : 'Dein Profil'}</p>
                         <h2 className="mt-1 truncate font-display text-4xl font-semibold leading-tight tracking-tight">{fullName || 'Ohne Namen'}</h2>
                         <p className="mt-2 flex flex-wrap gap-1.5">
                             {(profile?.roles || []).map(r => (
-                                <span key={r} className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-brand-50 ring-1 ring-white/15">{r === 'admin' ? 'Admin' : r}</span>
+                                <span key={r} className="rounded-full bg-gray-100 dark:bg-white/5 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-white/10">{r === 'admin' ? 'Admin' : r}</span>
                             ))}
-                            {badges.length > 0 && <span className="rounded-full bg-amber-300 px-2.5 py-0.5 text-xs font-semibold text-brand-950">{badges.length} {badges.length === 1 ? 'Auszeichnung' : 'Auszeichnungen'}</span>}
+                            {badges.length > 0 && <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-semibold text-white">{badges.length} {badges.length === 1 ? 'Auszeichnung' : 'Auszeichnungen'}</span>}
                         </p>
                     </div>
                 </div>

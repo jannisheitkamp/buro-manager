@@ -52,8 +52,8 @@ export default defineConfig({
         short_name: 'Büro',
         description: 'Team, Empfang, Anrufe und Produktion an einem Ort',
         lang: 'de',
-        theme_color: '#146A68',
-        background_color: '#F5F6F3',
+        theme_color: '#F5F5F7',
+        background_color: '#F5F5F7',
         display: 'standalone', // No browser UI
         // Querformat erlauben: Tablet und Rechner nutzen die App auch breit
         orientation: 'any',

@@ -3,50 +3,32 @@ import { cn } from '@/utils/cn';
 import { useCountUp, useMounted } from '@/lib/useCountUp';
 
 /* ------------------------------------------------------------------ */
-/* Kopffeld: dunkles Petrol mit warmem Licht und feinem Raster         */
+/* Kopffeld: ruhige weiße Fläche im Apple-Stil                         */
 /* ------------------------------------------------------------------ */
 
 export const HeroPanel = ({
   className,
   children,
-  glow = 'right',
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  glow,
   ...props
 }: React.HTMLAttributes<HTMLElement> & { glow?: 'right' | 'left' | 'none' }) => (
   <section
     className={cn(
-      'relative isolate overflow-hidden rounded-3xl bg-brand-900 text-white shadow-[0_30px_60px_-30px_rgba(7,34,35,0.8)] dark:bg-brand-950 dark:ring-1 dark:ring-brand-800/60',
+      'relative overflow-hidden rounded-3xl border border-black/[0.04] bg-white text-gray-900 shadow-sm dark:border-white/[0.06] dark:bg-gray-800 dark:text-white',
       className,
     )}
     {...props}
   >
-    {glow !== 'none' && (
-      <>
-        <div
-          aria-hidden
-          className={cn('pointer-events-none absolute -top-32 -z-10 h-[30rem] w-[30rem] rounded-full', glow === 'right' ? '-right-24' : '-left-24')}
-          style={{ background: 'radial-gradient(closest-side, rgba(242,165,65,0.28), rgba(242,165,65,0.07) 55%, transparent)' }}
-        />
-        <div
-          aria-hidden
-          className={cn('pointer-events-none absolute -bottom-40 -z-10 h-[26rem] w-[26rem] rounded-full', glow === 'right' ? '-left-24' : '-right-24')}
-          style={{ background: 'radial-gradient(closest-side, rgba(63,156,151,0.35), transparent)' }}
-        />
-      </>
-    )}
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 opacity-[0.045]"
-      style={{ backgroundImage: 'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)', backgroundSize: '32px 32px' }}
-    />
     {children}
   </section>
 );
 
 /** Trennlinie innerhalb eines HeroPanel */
-export const HeroDivider = ({ className }: { className?: string }) => <div className={cn('border-t border-white/10', className)} />;
+export const HeroDivider = ({ className }: { className?: string }) => <div className={cn('border-t border-gray-100 dark:border-gray-700', className)} />;
 
 /* ------------------------------------------------------------------ */
-/* Große, hochzählende Kennzahl                                        */
+/* Kennzahlen                                                          */
 /* ------------------------------------------------------------------ */
 
 const int = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
@@ -77,27 +59,27 @@ export const HeroNumber = ({
   className?: string;
 }) => {
   const v = useCountUp(value);
-  const big = size === 'xl' ? 'text-6xl sm:text-7xl' : 'text-4xl sm:text-5xl';
-  const small = size === 'xl' ? 'text-3xl sm:text-4xl' : 'text-xl sm:text-2xl';
+  const big = size === 'xl' ? 'text-5xl sm:text-6xl' : 'text-4xl sm:text-5xl';
+  const small = size === 'xl' ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl';
   let main: string;
   let rest: React.ReactNode = null;
   if (format === 'eur') {
     const [e, c] = dec.format(v).split(',');
     main = e;
-    rest = <span className={cn(small, 'text-brand-200')}>,{c} €</span>;
+    rest = <span className={cn(small, 'text-gray-400')}>,{c} €</span>;
   } else {
     main = int.format(Math.round(v));
   }
   return (
     <div className={className}>
-      {label && <p className="text-sm text-brand-200">{label}</p>}
+      {label && <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>}
       <p
-        className={cn('tabular mt-1.5 font-display font-semibold leading-[0.9] tracking-tight', accent ? 'text-amber-300' : 'text-white')}
+        className={cn('tabular mt-1 font-display font-semibold leading-none tracking-tight', accent ? 'text-brand-600 dark:text-brand-400' : 'text-gray-900 dark:text-white')}
         aria-label={format === 'eur' ? `${dec.format(value)} Euro` : int.format(value)}
       >
         <span className={big}>{main}</span>
         {rest}
-        {unit && <span className={cn(small, 'ml-1.5 text-brand-200')}>{unit}</span>}
+        {unit && <span className={cn(small, 'ml-1.5 text-gray-400')}>{unit}</span>}
       </p>
     </div>
   );
@@ -106,16 +88,16 @@ export const HeroNumber = ({
 /** Kleine Kennzahl für Reihen im Kopffeld */
 export const HeroStat = ({ label, value, hint, accent, className }: { label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode; accent?: boolean; className?: string }) => (
   <div className={className}>
-    <dt className="text-xs text-brand-200">{label}</dt>
-    <dd className={cn('tabular mt-1 font-display text-2xl font-semibold leading-tight', accent ? 'text-amber-300' : 'text-white')}>{value}</dd>
-    {hint && <dd className="mt-0.5 text-xs text-brand-200/80">{hint}</dd>}
+    <dt className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</dt>
+    <dd className={cn('tabular mt-1 font-display text-2xl font-semibold leading-tight', accent ? 'text-brand-600 dark:text-brand-400' : 'text-gray-900 dark:text-white')}>{value}</dd>
+    {hint && <dd className="mt-0.5 text-xs text-gray-400">{hint}</dd>}
   </div>
 );
 
 /** Kleiner Umschalter im Kopffeld */
 export function HeroToggle<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
   return (
-    <div className="flex gap-0.5 rounded-lg bg-white/5 p-0.5" role="group" aria-label={label}>
+    <div className="flex gap-0.5 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900/60" role="group" aria-label={label}>
       {options.map(([v, text]) => (
         <button
           key={v}
@@ -123,8 +105,8 @@ export function HeroToggle<T extends string>({ value, onChange, options, label }
           aria-pressed={value === v}
           onClick={() => onChange(v)}
           className={cn(
-            'rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300',
-            value === v ? 'bg-white text-brand-900' : 'text-brand-100 hover:text-white',
+            'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+            value === v ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white',
           )}
         >
           {text}
@@ -135,15 +117,8 @@ export function HeroToggle<T extends string>({ value, onChange, options, label }
 }
 
 /* ------------------------------------------------------------------ */
-/* Bogen-Tacho (Zielerreichung)                                        */
+/* Zielerreichung als schlichte Leiste                                 */
 /* ------------------------------------------------------------------ */
-
-const R = 84;
-const ARC = `M ${100 - R} 100 A ${R} ${R} 0 0 1 ${100 + R} 100`;
-const pointAt = (f: number, r = R) => {
-  const a = Math.PI - Math.PI * f;
-  return { x: 100 + r * Math.cos(a), y: 100 - r * Math.sin(a) };
-};
 
 export const GoalGauge = ({
   pct,
@@ -152,64 +127,41 @@ export const GoalGauge = ({
   className,
 }: {
   pct: number;
-  /** Soll laut Kalender (0–1) als weißer Strich */
+  /** Soll laut Kalender (0–1) als feiner Strich */
   expected?: number | null;
   caption?: string;
   className?: string;
 }) => {
   const mounted = useMounted();
-  const shown = useCountUp(pct, 1400);
   const reached = pct >= 100;
   const fill = Math.min(Math.max(pct, 0), 100);
-  const id = React.useId().replace(/:/g, '');
-  const tickIn = expected != null ? pointAt(Math.min(expected, 1), R - 13) : null;
-  const tickOut = expected != null ? pointAt(Math.min(expected, 1), R + 13) : null;
-
   return (
-    <div className={cn('relative mx-auto w-full max-w-[17rem]', className)}>
-      <svg viewBox="0 0 200 112" className="w-full overflow-visible" role="img" aria-label={`${pct} % ${caption}`}>
-        <defs>
-          <linearGradient id={`g-${id}`} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor={reached ? '#34D399' : '#F9D59C'} />
-            <stop offset="100%" stopColor={reached ? '#10B981' : '#F2A541'} />
-          </linearGradient>
-          <filter id={`f-${id}`} x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="4" result="b" />
-            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-        </defs>
-        <path d={ARC} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="14" strokeLinecap="round" />
-        <path
-          d={ARC}
-          fill="none"
-          stroke={`url(#g-${id})`}
-          strokeWidth="14"
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray="100 100"
-          strokeDashoffset={mounted ? 100 - fill : 100}
-          filter={`url(#f-${id})`}
-          className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-[1400ms] motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
-        />
-        {tickIn && tickOut && (
-          <g>
-            <line x1={tickIn.x} y1={tickIn.y} x2={tickOut.x} y2={tickOut.y} stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
-            <title>Soll laut Kalender heute</title>
-          </g>
-        )}
-      </svg>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 text-center">
-        <p className="tabular font-display text-5xl font-semibold leading-none tracking-tight">
-          {Math.round(shown)}<span className="text-2xl text-brand-200"> %</span>
+    <div className={cn('w-full min-w-[14rem]', className)} role="img" aria-label={`${pct} % ${caption}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{caption}</p>
+        <p className={cn('tabular font-display text-3xl font-semibold tracking-tight', reached ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-white')}>
+          {pct}<span className="text-lg text-gray-400"> %</span>
         </p>
-        <p className="mt-1 text-xs text-brand-200">{caption}</p>
+      </div>
+      <div className="relative mt-2 h-2 rounded-full bg-gray-100 dark:bg-gray-700">
+        <div
+          className={cn('h-full rounded-full motion-safe:transition-[width] motion-safe:duration-700 motion-safe:ease-out', reached ? 'bg-emerald-500' : 'bg-brand-600')}
+          style={{ width: mounted ? `${fill}%` : '0%' }}
+        />
+        {expected != null && (
+          <span
+            className="absolute -inset-y-1 w-0.5 rounded bg-gray-900/60 dark:bg-white/70"
+            style={{ left: `${Math.min(expected, 1) * 100}%` }}
+            title="Soll laut Kalender heute"
+          />
+        )}
       </div>
     </div>
   );
 };
 
 /* ------------------------------------------------------------------ */
-/* Balken, die einmal nacheinander hereinwachsen                       */
+/* Balken                                                              */
 /* ------------------------------------------------------------------ */
 
 export type HeroBar = { key: string; label: string; value: number; display: string; current?: boolean; muted?: boolean };
@@ -226,22 +178,22 @@ export const HeroBars = ({ bars, className, height = 'h-32' }: { bars: HeroBar[]
             <span className="relative flex flex-1 items-end">
               <span
                 className={cn(
-                  'relative block w-full rounded-t-[4px] motion-safe:transition-[height] motion-safe:duration-700 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]',
-                  b.current ? 'bg-gradient-to-t from-amber-500 to-amber-300 shadow-[0_0_28px_rgba(242,165,65,0.55)]' : b.muted ? 'bg-white/10' : 'bg-brand-300/75 group-hover:bg-brand-200',
+                  'relative block w-full rounded-t-[4px] motion-safe:transition-[height] motion-safe:duration-500 motion-safe:ease-out',
+                  b.current ? 'bg-brand-600' : b.muted ? 'bg-gray-100 dark:bg-gray-700' : 'bg-gray-300 group-hover:bg-gray-400 dark:bg-gray-600',
                 )}
-                style={{ height: mounted ? h : '2px', transitionDelay: `${i * 45}ms` }}
+                style={{ height: mounted ? h : '2px', transitionDelay: `${i * 25}ms` }}
               >
                 <span
                   className={cn(
-                    'tabular pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md px-1.5 py-0.5 text-2xs font-semibold shadow',
-                    b.current && b.value > 0 ? 'block bg-amber-300 text-brand-950' : 'hidden bg-white text-brand-900 group-hover:block',
+                    'tabular pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md px-1.5 py-0.5 text-2xs font-semibold',
+                    b.current && b.value > 0 ? 'block text-brand-600 dark:text-brand-400' : 'hidden bg-gray-900 text-white group-hover:block',
                   )}
                 >
                   {b.display}
                 </span>
               </span>
             </span>
-            <span className={cn('mt-1.5 truncate text-center text-2xs', b.current ? 'font-semibold text-amber-300' : 'text-brand-200/80')}>{b.label}</span>
+            <span className={cn('mt-1.5 truncate text-center text-2xs', b.current ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400')}>{b.label}</span>
             <span className="sr-only">{b.display}</span>
           </li>
         );

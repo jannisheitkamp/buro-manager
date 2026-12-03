@@ -1,49 +1,50 @@
 /** @type {import('tailwindcss').Config} */
 
-// Büro Manager 2.0 – Design-Tokens
-// "gray" ist ein leicht grün getöntes Neutral (Papier → Tinte),
-// "indigo" wird zur Markenfarbe Petrol umgedeutet, damit alle
-// bestehenden Klassen automatisch im neuen System landen.
+// Büro Manager 3.0 – Design-Tokens im Apple-Stil
+// "gray" ist das neutrale Apple-Grau, "indigo"/"brand" das Systemblau,
+// damit alle bestehenden Klassen automatisch im neuen System landen.
 const neutral = {
-  50: '#F5F6F3',
-  100: '#ECEEEA',
-  200: '#DFE3DD',
-  300: '#C6CCC5',
-  400: '#9AA39C',
-  500: '#6E7872',
-  600: '#535D58',
-  700: '#3A4441',
-  800: '#1F2A2A',
-  900: '#141C1D',
-  950: '#0C1213',
+  50: '#F5F5F7',
+  100: '#EDEDF0',
+  200: '#E3E3E8',
+  300: '#D1D1D6',
+  400: '#A1A1A6',
+  500: '#86868B',
+  600: '#6E6E73',
+  700: '#48484A',
+  800: '#2C2C2E',
+  900: '#1C1C1E',
+  950: '#111113',
 };
 
+// Systemblau (Apple)
 const petrol = {
-  50: '#EEF7F6',
-  100: '#D3EBE9',
-  200: '#A8D6D2',
-  300: '#72BAB5',
-  400: '#3F9C97',
-  500: '#22807C',
-  600: '#146A68',
-  700: '#125655',
-  800: '#124546',
-  900: '#123A3B',
-  950: '#072223',
+  50: '#EEF5FF',
+  100: '#DCEBFF',
+  200: '#B9D7FF',
+  300: '#8BBDFF',
+  400: '#4D9BFF',
+  500: '#1A82FF',
+  600: '#007AFF',
+  700: '#0062D1',
+  800: '#004FA8',
+  900: '#003E85',
+  950: '#00264F',
 };
 
+// Systemorange (Apple), für Hinweise und Warnungen
 const amber = {
-  50: '#FEF7EC',
-  100: '#FCEBCF',
-  200: '#F9D59C',
-  300: '#F5BC66',
-  400: '#F2A541',
-  500: '#E08A1E',
-  600: '#C16C14',
-  700: '#9C5214',
-  800: '#7E4217',
-  900: '#683716',
-  950: '#3B1B08',
+  50: '#FFF6EB',
+  100: '#FFEACC',
+  200: '#FFD699',
+  300: '#FFC266',
+  400: '#FFAD33',
+  500: '#FF9500',
+  600: '#E07A00',
+  700: '#B35F00',
+  800: '#8A4A05',
+  900: '#6B3A08',
+  950: '#3D2003',
 };
 
 export default {
@@ -62,29 +63,28 @@ export default {
         purple: petrol,
         brand: petrol,
         amber,
-        ink: '#14212B',
-        paper: '#F5F6F3',
+        ink: '#1D1D1F',
+        paper: '#F5F5F7',
       },
       fontFamily: {
-        sans: ['Geist', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        display: ['"Bricolage Grotesque"', 'Geist', 'system-ui', 'sans-serif'],
-        mono: ['"Geist Mono"', 'ui-monospace', 'monospace'],
+        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', 'Inter', 'system-ui', '"Segoe UI"', 'sans-serif'],
+        display: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', 'Inter', 'system-ui', '"Segoe UI"', 'sans-serif'],
+        mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'monospace'],
       },
       borderRadius: {
-        // Klare Hierarchie statt überall "rounded-3xl"
-        md: '0.375rem',
-        lg: '0.5rem',
-        xl: '0.625rem',
-        '2xl': '0.75rem',
-        '3xl': '0.875rem',
+        md: '0.5rem',
+        lg: '0.625rem',
+        xl: '0.75rem',
+        '2xl': '1rem',
+        '3xl': '1.25rem',
       },
       boxShadow: {
-        sm: '0 1px 0 rgba(20, 33, 43, 0.04)',
-        DEFAULT: '0 1px 2px rgba(20, 33, 43, 0.06)',
-        md: '0 4px 12px -4px rgba(20, 33, 43, 0.10)',
-        lg: '0 12px 32px -12px rgba(20, 33, 43, 0.18)',
-        xl: '0 20px 48px -16px rgba(20, 33, 43, 0.24)',
-        '2xl': '0 28px 64px -20px rgba(20, 33, 43, 0.30)',
+        sm: '0 1px 2px rgba(0, 0, 0, 0.04)',
+        DEFAULT: '0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04)',
+        md: '0 4px 16px -4px rgba(0, 0, 0, 0.08)',
+        lg: '0 12px 32px -8px rgba(0, 0, 0, 0.12)',
+        xl: '0 20px 48px -12px rgba(0, 0, 0, 0.16)',
+        '2xl': '0 28px 64px -16px rgba(0, 0, 0, 0.22)',
       },
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1rem' }],

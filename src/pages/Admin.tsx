@@ -211,10 +211,10 @@ export const Admin = () => {
                 <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
                     <HeroNumber value={stats.totalRevenue} format="eur" label="Provision im Team, alle Verträge" />
                     {stats.pendingUsers > 0 ? (
-                        <button type="button" onClick={() => setSearchQuery('')} className="inline-flex items-center gap-2 self-start rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-brand-950 shadow-[0_0_30px_rgba(242,165,65,0.45)] sm:self-auto">
+                        <button type="button" onClick={() => setSearchQuery('')} className="inline-flex items-center gap-2 self-start rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white  sm:self-auto">
                             <Users className="h-4 w-4" /> {stats.pendingUsers} {stats.pendingUsers === 1 ? 'Konto wartet' : 'Konten warten'} auf Freigabe
                         </button>
-                    ) : <p className="text-sm text-brand-100">Alle Konten sind freigeschaltet.</p>}
+                    ) : <p className="text-sm text-gray-600 dark:text-gray-300">Alle Konten sind freigeschaltet.</p>}
                 </div>
                 <HeroDivider />
                 <dl className="grid grid-cols-3 gap-6 px-6 py-5 sm:px-8">
