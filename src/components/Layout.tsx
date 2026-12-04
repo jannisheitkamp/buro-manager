@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu as MenuRoot, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { Bot, LogOut, Menu, Moon, Search, Sun, X, UserCircle, Shield } from 'lucide-react';
+import { Bot, LogOut, Menu, Moon, Search, Sun, X, UserCircle, Shield, Grid2x2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useTheme } from '@/hooks/useTheme';
 import { IS_DEMO, supabase } from '@/lib/supabase';
@@ -75,11 +75,11 @@ const SidebarLink = ({ to, icon: Icon, label, active, badge, onNavigate }: { to:
     onClick={onNavigate}
     aria-current={active ? 'page' : undefined}
     className={cn(
-      'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+      'flex items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-[0.8125rem] font-medium transition-colors',
       active ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white' : 'text-gray-600 hover:bg-black/[0.04] hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-white',
     )}
   >
-    <Icon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-brand-600 dark:text-brand-400' : 'text-gray-400')} />
+    <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-brand-600 dark:text-brand-400' : 'text-gray-400')} />
     <span className="truncate">{label}</span>
     {!!badge && <span className="tabular ml-auto rounded-full bg-brand-600 px-1.5 text-2xs font-semibold leading-5 text-white">{badge}</span>}
   </Link>
@@ -87,28 +87,34 @@ const SidebarLink = ({ to, icon: Icon, label, active, badge, onNavigate }: { to:
 
 const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: number; inboxCount: number; onNavigate?: () => void }) => {
   const isAdmin = useStore((s) => s.profile?.roles?.includes('admin'));
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const visible = useVisibleItems();
-  const current = findGroup(pathname);
-  const badgeFor = (g: NavGroup) => (g.label === 'Kunden' ? inboxCount : g.label === 'Team' && isAdmin ? pendingCount : 0);
+  const badgeFor = (href: string) => (href === '/eingang' ? inboxCount : href === '/directory' && isAdmin ? pendingCount : 0);
   return (
     <div className="flex h-full flex-col border-r border-black/[0.06] bg-gray-100 text-gray-900 dark:border-white/[0.06] dark:bg-gray-950 dark:text-white">
-      <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 px-5 pb-6 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <img src="/favicon.svg" alt="" className="h-8 w-8" />
         <span className="font-display text-[1.05rem] font-semibold tracking-tight">Büro Manager</span>
       </Link>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Hauptnavigation">
+      <nav className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Hauptnavigation">
         {NAV_GROUPS.map((group) => (
-          <SidebarLink
-            key={group.label}
-            to={visible(group)[0].href}
-            icon={group.icon}
-            label={group.label}
-            active={current === group}
-            badge={badgeFor(group)}
-            onNavigate={onNavigate}
-          />
+          <div key={group.label}>
+            <p className="mb-1 px-2.5 text-2xs font-semibold text-gray-400">{group.label}</p>
+            <div className="space-y-0.5">
+              {visible(group).map((item) => (
+                <SidebarLink
+                  key={item.href}
+                  to={item.href}
+                  icon={item.icon}
+                  label={item.name}
+                  active={isActivePath(pathname, item.href, search)}
+                  badge={badgeFor(item.href)}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 
@@ -118,36 +124,6 @@ const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: numbe
         </div>
       )}
     </div>
-  );
-};
-
-/** Tabs mit den Seiten des aktuellen Bereichs */
-const SectionTabs = () => {
-  const { pathname, search } = useLocation();
-  const visible = useVisibleItems();
-  const group = findGroup(pathname);
-  const items = group ? visible(group) : [];
-  if (items.length < 2) return null;
-  return (
-    <nav className="no-scrollbar mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8" aria-label={`${group!.label}: Seiten`}>
-      {items.map((item) => {
-        const active = isActivePath(pathname, item.href, search);
-        return (
-          <Link
-            key={item.href}
-            to={item.href}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'relative shrink-0 whitespace-nowrap px-3 pb-3 pt-1 text-sm font-medium transition-colors',
-              active ? 'text-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white',
-            )}
-          >
-            {item.name}
-            {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-brand-600 dark:bg-brand-400" aria-hidden />}
-          </Link>
-        );
-      })}
-    </nav>
   );
 };
 
@@ -211,8 +187,8 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
   const { isDark, toggleTheme } = useTheme();
   const openSearch = useCommandPalette((s) => s.setOpen);
   const assistant = useAssistant();
-  const current = findNavItem(location.pathname);
   const group = findGroup(location.pathname);
+  const current = group?.items.find((i) => isActivePath(location.pathname, i.href, location.search)) || findNavItem(location.pathname);
 
   return (
     <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-gray-50/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.06] dark:bg-gray-900/85">
@@ -221,7 +197,7 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
           <Menu className="h-5 w-5" />
         </button>
 
-        <p className="min-w-0 flex-1 truncate font-display text-[1.0625rem] font-semibold text-gray-900 dark:text-white">{group?.label || current?.name || 'Konto'}</p>
+        <p className="min-w-0 flex-1 truncate font-display text-[1.0625rem] font-semibold text-gray-900 dark:text-white">{current?.name || group?.label || 'Konto'}</p>
 
         <button
           type="button"
@@ -253,38 +229,42 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
           <UserMenu />
         </div>
       </div>
-      <SectionTabs />
     </header>
   );
 };
 
-const MobileTabBar = () => {
+const MOBILE_TABS = ['/', '/production', '/calls', '/customers'];
+
+const MobileTabBar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
   const { pathname } = useLocation();
-  const visible = useVisibleItems();
-  const current = findGroup(pathname);
+  const items = MOBILE_TABS.map((href) => NAV_GROUPS.flatMap((g) => g.items).find((i) => i.href === href)!).filter(Boolean);
   return (
     <nav
       className="safe-area-pb fixed inset-x-0 bottom-0 z-40 border-t border-black/[0.06] bg-white/90 px-2 pt-1.5 backdrop-blur-xl dark:border-white/[0.06] dark:bg-gray-900/90 lg:hidden"
-      aria-label="Bereiche"
+      aria-label="Schnellnavigation"
     >
       <div className="mx-auto flex max-w-md items-stretch justify-around">
-        {NAV_GROUPS.map((group) => {
-          const active = current === group;
-          const Icon = group.icon;
+        {items.map((item) => {
+          const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+          const Icon = item.icon;
           return (
             <Link
-              key={group.label}
-              to={visible(group)[0].href}
+              key={item.href}
+              to={item.href}
               className={cn(
                 'flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium transition-colors',
                 active ? 'text-brand-600 dark:text-brand-400' : 'text-gray-500 dark:text-gray-400',
               )}
             >
               <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
-              {group.label}
+              {item.href === '/production' ? 'Produktion' : item.name}
             </Link>
           );
         })}
+        <button type="button" onClick={onOpenMenu} className="flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium text-gray-500 dark:text-gray-400">
+          <Grid2x2 className="h-5 w-5" strokeWidth={1.75} />
+          Mehr
+        </button>
       </div>
     </nav>
   );
@@ -322,12 +302,12 @@ export const Layout = () => {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-dvh lg:pl-56">
+    <div className="min-h-dvh lg:pl-60">
       <CommandPalette />
       <AIAssistant />
 
       {/* Seitenleiste Desktop */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-56 lg:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block">
         <Sidebar pendingCount={pendingCount} inboxCount={inboxCount} />
       </aside>
 
@@ -364,7 +344,7 @@ export const Layout = () => {
         </Suspense>
       </main>
 
-      <MobileTabBar />
+      <MobileTabBar onOpenMenu={() => setMenuOpen(true)} />
     </div>
   );
 };

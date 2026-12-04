@@ -12,6 +12,7 @@ import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/cn';
 import { VacationAccounts } from '@/components/admin/VacationAccounts';
 import { AuditLog } from '@/components/admin/AuditLog';
+import { WebsiteSettings } from '@/components/admin/WebsiteSettings';
 
 export const Admin = () => {
     const { profile } = useStore();
@@ -396,6 +397,8 @@ export const Admin = () => {
                     </div>
                 </div>
             </div>
+
+            <WebsiteSettings users={users} />
 
             <VacationAccounts users={users} onChanged={fetchAdminData} />
 
