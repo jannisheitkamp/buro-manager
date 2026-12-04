@@ -165,6 +165,8 @@ export const Login = () => {
         <div className="relative flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
           <ShieldCheck className="h-4 w-4" />
           Anmeldung mit Zwei-Faktor-Schutz
+          <span className="mx-1 text-gray-300 dark:text-gray-600">·</span>
+          Entwickelt von Jannis Heitkamp
         </div>
       </aside>
 
