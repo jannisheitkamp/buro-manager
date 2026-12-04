@@ -48,6 +48,15 @@ const json = (body: unknown, status: number, origin: string | null) =>
 
 const makeRef = (prefix: string) => `${prefix}-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
+/** Erste vier Blöcke einer IPv6-Adresse, auch bei Kurzschreibweise mit "::" */
+function v6Prefix(ip: string) {
+  const [head, tail = ''] = ip.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  const full = ip.includes('::') ? [...h, ...Array(Math.max(8 - h.length - t.length, 0)).fill('0'), ...t] : h;
+  return full.slice(0, 4).map((b) => b.toLowerCase().replace(/^0+(?=.)/, '')).join(':');
+}
+
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -112,7 +121,9 @@ Deno.serve(async (req) => {
   // ein vom Absender mitgeschickter cf-connecting-ip wird schon vorher mit 403 abgewiesen). X-Forwarded-For bewusst nicht.
   // Fehlt der Header, landen alle in einem gemeinsamen Topf (lieber zu streng als umgehbar).
   const ip = req.headers.get('cf-connecting-ip') || 'unbekannt';
-  const ipHash = await sha256(`${ip}|website-anfrage`);
+  // IPv6: nach /64-Netz zählen, sonst könnte ein Anschluss mit vielen Adressen die Bremse umgehen
+  const ipKey = ip.includes(':') ? `${v6Prefix(ip)}::/64` : ip;
+  const ipHash = await sha256(`${ipKey}|website-anfrage`);
   const { data: slot, error: slotErr } = await supabase
     .from('website_requests')
     .insert({ kind, reference, email, ip_hash: ipHash, payload: data })
@@ -137,6 +148,13 @@ Deno.serve(async (req) => {
   const flood = (total || 0) > 100;
 
   const { data: settings } = await supabase.from('website_settings').select('lead_owner, office_email').maybeSingle();
+
+  // Beim Überschreiten der Grenze genau einmal warnen (Push und Büro-Postfach), statt still zu bleiben
+  if ((total || 0) === 101) {
+    const text = 'Über die Website kommen gerade ungewöhnlich viele Anfragen (über 100 in einer Stunde). Sie landen weiter als Leads, aber ohne Mails und Push. Bitte die Leads prüfen.';
+    if (settings?.lead_owner) await supabase.from('notifications').insert({ user_id: settings.lead_owner, kind: 'info', title: 'Ungewöhnlich viele Website-Anfragen', body: text, link: '/leads' });
+    if (settings?.office_email) await sendMail(settings.office_email, 'Ungewöhnlich viele Website-Anfragen', layout(`<p>${text}</p>`));
+  }
 
   // Lead für die zuständige Person anlegen
   const product = kind === 'angebot' ? data.sparte : kind === 'termin' ? data.thema : kind === 'schaden' ? `Schaden: ${data.art || ''}` : data.betreff;
