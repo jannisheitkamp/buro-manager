@@ -108,9 +108,10 @@ Deno.serve(async (req) => {
   if (!EMAIL.test(email) || !name) return json({ error: 'Bitte Name und gültige E-Mail-Adresse angeben.' }, 400, origin);
 
   // Spam-Bremse: Platz zuerst reservieren, dann zählen (gleichzeitige Anfragen können nicht durchrutschen).
-  // IP setzt die Plattform selbst (Cloudflare vor Supabase überschreibt cf-connecting-ip und x-real-ip;
+  // IP setzt die Plattform selbst (Cloudflare vor Supabase überschreibt cf-connecting-ip;
   // ein vom Absender mitgeschickter cf-connecting-ip wird schon vorher mit 403 abgewiesen). X-Forwarded-For bewusst nicht.
-  const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || 'unbekannt';
+  // Fehlt der Header, landen alle in einem gemeinsamen Topf (lieber zu streng als umgehbar).
+  const ip = req.headers.get('cf-connecting-ip') || 'unbekannt';
   const ipHash = await sha256(`${ip}|website-anfrage`);
   const { data: slot, error: slotErr } = await supabase
     .from('website_requests')
@@ -125,13 +126,14 @@ Deno.serve(async (req) => {
     supabase.from('website_requests').select('id', { count: 'exact', head: true }).ilike('email', email).gte('created_at', dayAgo),
     supabase.from('website_requests').select('id', { count: 'exact', head: true }).gte('created_at', hourAgo),
   ]);
-  // Grenzen inklusive der eigenen Reservierung: 5 pro Stunde je Anschluss, 3 pro Tag je Adresse
-  if ((byIp || 0) > 5 || (byMail || 0) > 3) {
+  // Grenzen inklusive der eigenen Reservierung: 5 pro Stunde je Anschluss, 3 pro Tag je Adresse,
+  // harte Obergrenze 500 pro Stunde insgesamt (Schutz der Datenbank, normale Kunden erreichen das nie)
+  if ((byIp || 0) > 5 || (byMail || 0) > 3 || (total || 0) > 500) {
     await supabase.from('website_requests').delete().eq('id', slot.id);
     return json({ error: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut oder rufen Sie uns an.' }, 429, origin);
   }
-  // Ungewöhnlich viele Anfragen insgesamt: nichts abweisen, Anfrage landet trotzdem als Lead,
-  // nur die Bestätigungsmail an die eingegebene Adresse fällt weg (Schutz vor Mail-Flut über unser Formular)
+  // Ab 100 pro Stunde: Anfrage landet weiter als Lead, aber ohne Mails und Push,
+  // damit weder fremde Postfächer noch Büro-Postfach und Handys geflutet werden
   const flood = (total || 0) > 100;
 
   const { data: settings } = await supabase.from('website_settings').select('lead_owner, office_email').maybeSingle();
@@ -148,7 +150,7 @@ Deno.serve(async (req) => {
       .single();
     if (error) console.error('Lead', error.message);
     leadId = lead?.id ?? null;
-    await supabase.from('notifications').insert({ user_id: settings.lead_owner, kind: 'info', title: `Neue ${meta.title} von der Website`, body: `${name}${product ? ` · ${product}` : ''}`, link: '/leads' });
+    if (!flood) await supabase.from('notifications').insert({ user_id: settings.lead_owner, kind: 'info', title: `Neue ${meta.title} von der Website`, body: `${name}${product ? ` · ${product}` : ''}`, link: '/leads' });
   }
 
   // Mails
@@ -160,11 +162,11 @@ Deno.serve(async (req) => {
     layout(`<p>Guten Tag,</p><p>vielen Dank, wir haben Ihre ${esc(meta.title)} erhalten. ${esc(meta.reply)}</p><p><strong>Ihre Vorgangsnummer: ${reference}</strong></p><p>Bei Rückfragen antworten Sie einfach auf diese E-Mail.</p><p style="margin-top:24px">Freundliche Grüße<br>Ihr Proximus-Team</p><p style="margin-top:24px;font-size:12px;color:#86868b">Sie haben diese Anfrage nicht gestellt? Dann können Sie diese E-Mail ignorieren.</p>`),
     settings?.office_email || undefined,
   );
-  const mailOffice = settings?.office_email
+  const mailOffice = settings?.office_email && !flood
     ? await sendMail(
         settings.office_email,
         `${meta.title} von der Website: ${name} (${reference})`,
-        layout(`<p><strong>${esc(meta.title)}</strong> über die Website · ${reference}</p>${flood ? '<p style="color:#b35f00">Gerade kommen ungewöhnlich viele Anfragen; der Kunde hat deshalb keine Bestätigungsmail bekommen.</p>' : ''}${table(data)}<p style="margin-top:16px;color:#6e6e73">Liegt im Büro Manager unter Leads.</p>`),
+        layout(`<p><strong>${esc(meta.title)}</strong> über die Website · ${reference}</p>${table(data)}<p style="margin-top:16px;color:#6e6e73">Liegt im Büro Manager unter Leads.</p>`),
         email,
       )
     : false;
