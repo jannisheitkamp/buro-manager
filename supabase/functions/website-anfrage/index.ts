@@ -103,19 +103,33 @@ Deno.serve(async (req) => {
     if (s) data[k] = s.slice(0, k === 'nachricht' || k === 'beschreibung' || k === 'details' || k === 'hinweis' ? 4000 : 300);
   }
   const email = (data.email || '').toLowerCase();
-  const name = [data.vorname, data.nachname].filter(Boolean).join(' ') || data.firma || '';
+  // eslint-disable-next-line no-control-regex
+  const name = ([data.vorname, data.nachname].filter(Boolean).join(' ') || data.firma || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 120);
   if (!EMAIL.test(email) || !name) return json({ error: 'Bitte Name und gültige E-Mail-Adresse angeben.' }, 400, origin);
 
-  // Spam-Bremse: höchstens 5 Anfragen pro Stunde je Anschluss und 3 pro Tag je E-Mail-Adresse
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unbekannt';
+  // Spam-Bremse: Platz zuerst reservieren, dann zählen (gleichzeitige Anfragen können nicht durchrutschen).
+  // IP vom Proxy: cf-connecting-ip bzw. der letzte von der Plattform angehängte Eintrag, nicht der vom Absender gesetzte erste.
+  const xff = (req.headers.get('x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const ip = req.headers.get('cf-connecting-ip') || xff[xff.length - 1] || 'unbekannt';
   const ipHash = await sha256(`${ip}|website-anfrage`);
+  const { data: slot, error: slotErr } = await supabase
+    .from('website_requests')
+    .insert({ kind, reference, email, ip_hash: ipHash, payload: data })
+    .select('id')
+    .single();
+  if (slotErr || !slot) return json({ error: 'Ihre Anfrage konnte gerade nicht gespeichert werden. Bitte rufen Sie uns an.' }, 500, origin);
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
-  const [{ count: byIp }, { count: byMail }] = await Promise.all([
+  const [{ count: byIp }, { count: byMail }, { count: total }] = await Promise.all([
     supabase.from('website_requests').select('id', { count: 'exact', head: true }).eq('ip_hash', ipHash).gte('created_at', hourAgo),
     supabase.from('website_requests').select('id', { count: 'exact', head: true }).ilike('email', email).gte('created_at', dayAgo),
+    supabase.from('website_requests').select('id', { count: 'exact', head: true }).gte('created_at', hourAgo),
   ]);
-  if ((byIp || 0) >= 5 || (byMail || 0) >= 3) return json({ error: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut oder rufen Sie uns an.' }, 429, origin);
+  // Grenzen inklusive der eigenen Reservierung: 5 pro Stunde je Anschluss, 3 pro Tag je Adresse, 60 pro Stunde insgesamt
+  if ((byIp || 0) > 5 || (byMail || 0) > 3 || (total || 0) > 60) {
+    await supabase.from('website_requests').delete().eq('id', slot.id);
+    return json({ error: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut oder rufen Sie uns an.' }, 429, origin);
+  }
 
   const { data: settings } = await supabase.from('website_settings').select('lead_owner, office_email').maybeSingle();
 
@@ -135,22 +149,24 @@ Deno.serve(async (req) => {
   }
 
   // Mails
+  // Bestätigung an den Kunden: bewusst ohne eingegebene Texte (auch ohne Namen), damit sich das Formular
+  // nicht missbrauchen lässt, um fremden Adressen beliebige Inhalte von unserer Domain zu schicken.
   const mailCustomer = await sendMail(
     email,
     `Ihre ${meta.title} ist eingegangen (${reference})`,
-    layout(`<p>Guten Tag ${esc(name)},</p><p>vielen Dank, wir haben Ihre ${esc(meta.title)} erhalten. ${esc(meta.reply)}</p><p><strong>Ihre Vorgangsnummer: ${reference}</strong></p><p style="margin-top:24px;color:#6e6e73">Ihre Angaben im Überblick:</p>${table(data)}<p style="margin-top:24px">Freundliche Grüße<br>Ihr Proximus-Team</p>`),
+    layout(`<p>Guten Tag,</p><p>vielen Dank, wir haben Ihre ${esc(meta.title)} erhalten. ${esc(meta.reply)}</p><p><strong>Ihre Vorgangsnummer: ${reference}</strong></p><p>Bei Rückfragen antworten Sie einfach auf diese E-Mail.</p><p style="margin-top:24px">Freundliche Grüße<br>Ihr Proximus-Team</p><p style="margin-top:24px;font-size:12px;color:#86868b">Sie haben diese Anfrage nicht gestellt? Dann können Sie diese E-Mail ignorieren.</p>`),
     settings?.office_email || undefined,
   );
   const mailOffice = settings?.office_email
     ? await sendMail(
         settings.office_email,
         `${meta.title} von der Website: ${name} (${reference})`,
-        layout(`<p><strong>${esc(meta.title)}</strong> über die Website · ${reference}</p>${table(data)}<p style="margin-top:16px;color:#6e6e73">Liegt im Büro Manager unter Kunden → Leads.</p>`),
+        layout(`<p><strong>${esc(meta.title)}</strong> über die Website · ${reference}</p>${table(data)}<p style="margin-top:16px;color:#6e6e73">Liegt im Büro Manager unter Leads.</p>`),
         email,
       )
     : false;
 
-  await supabase.from('website_requests').insert({ kind, reference, email, ip_hash: ipHash, lead_id: leadId, payload: data, mail_customer: mailCustomer, mail_office: mailOffice });
+  await supabase.from('website_requests').update({ lead_id: leadId, mail_customer: mailCustomer, mail_office: mailOffice }).eq('id', slot.id);
 
   return json({ ok: true, reference, mailed: mailCustomer }, 200, origin);
 });
