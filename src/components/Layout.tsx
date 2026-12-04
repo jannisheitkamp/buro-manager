@@ -123,6 +123,7 @@ const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: numbe
           <SidebarLink to={ADMIN_ITEM.href} icon={Shield} label={ADMIN_ITEM.name} active={isActivePath(pathname, ADMIN_ITEM.href)} onNavigate={onNavigate} />
         </div>
       )}
+      <p className="px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 text-2xs text-gray-400">Entwickelt von Jannis Heitkamp</p>
     </div>
   );
 };
