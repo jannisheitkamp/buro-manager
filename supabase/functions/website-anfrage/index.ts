@@ -1,0 +1,156 @@
+// Anfragen von der Proximus-Website: speichert sie als Lead im Büro Manager,
+// benachrichtigt die zuständige Person (Push) und verschickt zwei Mails über Resend:
+// eine Bestätigung an den Kunden und eine Kopie ans Büro.
+// Aufruf: POST /functions/v1/website-anfrage mit JSON { kind, data, website }  (website = Honigtopf, muss leer sein)
+// Secrets: RESEND_API_KEY, MAIL_FROM (z. B. "Proximus <anfrage@eure-domain.de>"), optional WEBSITE_ORIGINS (Komma-Liste)
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const RESEND_KEY = Deno.env.get('RESEND_API_KEY');
+const MAIL_FROM = Deno.env.get('MAIL_FROM');
+const ORIGINS = (Deno.env.get('WEBSITE_ORIGINS') || 'https://proximus-website.vercel.app,http://localhost:5173,http://localhost:4173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+type Kind = 'nachricht' | 'termin' | 'angebot' | 'schaden';
+const KINDS: Record<Kind, { prefix: string; title: string; reply: string }> = {
+  nachricht: { prefix: 'KT', title: 'Nachricht', reply: 'Unser Kundenservice beantwortet Ihre Nachricht in der Regel innerhalb eines Werktags.' },
+  termin: { prefix: 'TE', title: 'Terminanfrage', reply: 'Wir bestätigen Ihren Wunschtermin oder melden uns mit einem Alternativvorschlag.' },
+  angebot: { prefix: 'AN', title: 'Angebotsanfrage', reply: 'Wir erstellen Ihr individuelles Angebot und melden uns innerhalb von zwei Werktagen bei Ihnen.' },
+  schaden: { prefix: 'SCH', title: 'Schadenmeldung', reply: 'Wir prüfen Ihre Angaben und melden uns innerhalb eines Werktags. Bitte bewahren Sie beschädigte Gegenstände und Belege bis zur Klärung auf.' },
+};
+
+// Lesbare Feldnamen für die Mails
+const LABELS: Record<string, string> = {
+  betreff: 'Anliegen', vsnr: 'Versicherungsscheinnummer', nachricht: 'Nachricht', art: 'Art', thema: 'Thema', plz: 'PLZ', datum: 'Datum',
+  zeit: 'Uhrzeit', uhrzeit: 'Uhrzeit', hinweis: 'Hinweise', kunde: 'Kundenart', sparte: 'Versicherung', wohnflaeche: 'Wohnfläche (m²)',
+  baujahr: 'Baujahr', hersteller: 'Fahrzeug', erstzulassung: 'Erstzulassung', sfKlasse: 'SF-Klasse', geburtsdatum: 'Geburtsdatum',
+  beruf: 'Beruf', mitarbeiter: 'Mitarbeiter', branche: 'Branche', fahrzeuge: 'Fahrzeuge', umsatz: 'Umsatz', details: 'Details',
+  schutz: 'Gewünschter Schutz', wohnsituation: 'Wohnsituation', anrede: 'Anrede', vorname: 'Vorname', nachname: 'Nachname', firma: 'Firma',
+  strasse: 'Straße', ort: 'Ort', email: 'E-Mail', telefon: 'Telefon', kontaktweg: 'Kontakt per', erreichbar: 'Erreichbar',
+  beschreibung: 'Hergang', hoehe: 'Geschätzte Höhe', polizei: 'Polizei', aktenzeichen: 'Aktenzeichen', personen: 'Personenschaden',
+  kennzeichen: 'Kennzeichen', gegner: 'Beteiligte', dateien: 'Fotos/Belege',
+};
+const SKIP = new Set(['datenschutz', 'richtigkeit']);
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const cors = (origin: string | null) => ({
+  'Access-Control-Allow-Origin': origin && ORIGINS.includes(origin) ? origin : ORIGINS[0],
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type, apikey, authorization, x-client-info',
+  Vary: 'Origin',
+});
+const json = (body: unknown, status: number, origin: string | null) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors(origin) } });
+
+const makeRef = (prefix: string) => `${prefix}-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+
+async function sha256(s: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sendMail(to: string, subject: string, html: string, replyTo?: string) {
+  if (!RESEND_KEY || !MAIL_FROM) return false;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
+  });
+  if (!res.ok) console.error('Resend', res.status, await res.text());
+  return res.ok;
+}
+
+const table = (data: Record<string, string>) =>
+  `<table style="border-collapse:collapse;font-size:14px">${Object.entries(data)
+    .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#6e6e73;vertical-align:top">${esc(LABELS[k] || k)}</td><td style="padding:4px 0;white-space:pre-wrap">${esc(v)}</td></tr>`)
+    .join('')}</table>`;
+
+const layout = (body: string) =>
+  `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#1d1d1f;max-width:560px;margin:0 auto;padding:24px">${body}</div>`;
+
+Deno.serve(async (req) => {
+  const origin = req.headers.get('origin');
+  if (req.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
+  if (req.method !== 'POST') return json({ error: 'Bitte per POST senden.' }, 405, origin);
+  if (origin && !ORIGINS.includes(origin)) return json({ error: 'Nicht erlaubt.' }, 403, origin);
+
+  let body: { kind?: string; data?: Record<string, unknown>; website?: string };
+  try {
+    const raw = await req.text();
+    if (raw.length > 20_000) return json({ error: 'Anfrage ist zu groß.' }, 413, origin);
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: 'Ungültige Anfrage.' }, 400, origin);
+  }
+
+  const kind = body.kind as Kind;
+  if (!KINDS[kind]) return json({ error: 'Unbekannte Anfrage.' }, 400, origin);
+  const meta = KINDS[kind];
+  const reference = makeRef(meta.prefix);
+
+  // Honigtopf ausgefüllt: so tun, als ob alles geklappt hat
+  if (body.website) return json({ ok: true, reference }, 200, origin);
+
+  // Nur Text, gekürzt, ohne leere Felder
+  const data: Record<string, string> = {};
+  for (const [k, v] of Object.entries(body.data || {})) {
+    if (SKIP.has(k) || !/^[a-zA-Z]{1,30}$/.test(k)) continue;
+    const s = typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
+    if (s) data[k] = s.slice(0, k === 'nachricht' || k === 'beschreibung' || k === 'details' || k === 'hinweis' ? 4000 : 300);
+  }
+  const email = (data.email || '').toLowerCase();
+  const name = [data.vorname, data.nachname].filter(Boolean).join(' ') || data.firma || '';
+  if (!EMAIL.test(email) || !name) return json({ error: 'Bitte Name und gültige E-Mail-Adresse angeben.' }, 400, origin);
+
+  // Spam-Bremse: höchstens 5 Anfragen pro Stunde je Anschluss und 3 pro Tag je E-Mail-Adresse
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unbekannt';
+  const ipHash = await sha256(`${ip}|website-anfrage`);
+  const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  const [{ count: byIp }, { count: byMail }] = await Promise.all([
+    supabase.from('website_requests').select('id', { count: 'exact', head: true }).eq('ip_hash', ipHash).gte('created_at', hourAgo),
+    supabase.from('website_requests').select('id', { count: 'exact', head: true }).ilike('email', email).gte('created_at', dayAgo),
+  ]);
+  if ((byIp || 0) >= 5 || (byMail || 0) >= 3) return json({ error: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut oder rufen Sie uns an.' }, 429, origin);
+
+  const { data: settings } = await supabase.from('website_settings').select('lead_owner, office_email').maybeSingle();
+
+  // Lead für die zuständige Person anlegen
+  const product = kind === 'angebot' ? data.sparte : kind === 'termin' ? data.thema : kind === 'schaden' ? `Schaden: ${data.art || ''}` : data.betreff;
+  const notes = [`Über die Website: ${meta.title} ${reference}`, ...Object.entries(data).filter(([k]) => !['vorname', 'nachname', 'email', 'telefon'].includes(k)).map(([k, v]) => `${LABELS[k] || k}: ${v}`)].join('\n');
+  let leadId: string | null = null;
+  if (settings?.lead_owner) {
+    const { data: lead, error } = await supabase
+      .from('leads')
+      .insert({ user_id: settings.lead_owner, customer_name: name, email, phone: data.telefon || null, product: product?.slice(0, 120) || meta.title, availability: data.erreichbar || null, notes: notes.slice(0, 8000), status: 'new' })
+      .select('id')
+      .single();
+    if (error) console.error('Lead', error.message);
+    leadId = lead?.id ?? null;
+    await supabase.from('notifications').insert({ user_id: settings.lead_owner, kind: 'info', title: `Neue ${meta.title} von der Website`, body: `${name}${product ? ` · ${product}` : ''}`, link: '/leads' });
+  }
+
+  // Mails
+  const mailCustomer = await sendMail(
+    email,
+    `Ihre ${meta.title} ist eingegangen (${reference})`,
+    layout(`<p>Guten Tag ${esc(name)},</p><p>vielen Dank, wir haben Ihre ${esc(meta.title)} erhalten. ${esc(meta.reply)}</p><p><strong>Ihre Vorgangsnummer: ${reference}</strong></p><p style="margin-top:24px;color:#6e6e73">Ihre Angaben im Überblick:</p>${table(data)}<p style="margin-top:24px">Freundliche Grüße<br>Ihr Proximus-Team</p>`),
+    settings?.office_email || undefined,
+  );
+  const mailOffice = settings?.office_email
+    ? await sendMail(
+        settings.office_email,
+        `${meta.title} von der Website: ${name} (${reference})`,
+        layout(`<p><strong>${esc(meta.title)}</strong> über die Website · ${reference}</p>${table(data)}<p style="margin-top:16px;color:#6e6e73">Liegt im Büro Manager unter Kunden → Leads.</p>`),
+        email,
+      )
+    : false;
+
+  await supabase.from('website_requests').insert({ kind, reference, email, ip_hash: ipHash, lead_id: leadId, payload: data, mail_customer: mailCustomer, mail_office: mailOffice });
+
+  return json({ ok: true, reference, mailed: mailCustomer }, 200, origin);
+});
