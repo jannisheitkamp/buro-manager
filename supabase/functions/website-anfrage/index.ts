@@ -108,9 +108,9 @@ Deno.serve(async (req) => {
   if (!EMAIL.test(email) || !name) return json({ error: 'Bitte Name und gültige E-Mail-Adresse angeben.' }, 400, origin);
 
   // Spam-Bremse: Platz zuerst reservieren, dann zählen (gleichzeitige Anfragen können nicht durchrutschen).
-  // IP vom Proxy: cf-connecting-ip bzw. der letzte von der Plattform angehängte Eintrag, nicht der vom Absender gesetzte erste.
-  const xff = (req.headers.get('x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean);
-  const ip = req.headers.get('cf-connecting-ip') || xff[xff.length - 1] || 'unbekannt';
+  // IP setzt die Plattform selbst (Cloudflare vor Supabase überschreibt cf-connecting-ip und x-real-ip;
+  // ein vom Absender mitgeschickter cf-connecting-ip wird schon vorher mit 403 abgewiesen). X-Forwarded-For bewusst nicht.
+  const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || 'unbekannt';
   const ipHash = await sha256(`${ip}|website-anfrage`);
   const { data: slot, error: slotErr } = await supabase
     .from('website_requests')
@@ -125,11 +125,14 @@ Deno.serve(async (req) => {
     supabase.from('website_requests').select('id', { count: 'exact', head: true }).ilike('email', email).gte('created_at', dayAgo),
     supabase.from('website_requests').select('id', { count: 'exact', head: true }).gte('created_at', hourAgo),
   ]);
-  // Grenzen inklusive der eigenen Reservierung: 5 pro Stunde je Anschluss, 3 pro Tag je Adresse, 60 pro Stunde insgesamt
-  if ((byIp || 0) > 5 || (byMail || 0) > 3 || (total || 0) > 60) {
+  // Grenzen inklusive der eigenen Reservierung: 5 pro Stunde je Anschluss, 3 pro Tag je Adresse
+  if ((byIp || 0) > 5 || (byMail || 0) > 3) {
     await supabase.from('website_requests').delete().eq('id', slot.id);
     return json({ error: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut oder rufen Sie uns an.' }, 429, origin);
   }
+  // Ungewöhnlich viele Anfragen insgesamt: nichts abweisen, Anfrage landet trotzdem als Lead,
+  // nur die Bestätigungsmail an die eingegebene Adresse fällt weg (Schutz vor Mail-Flut über unser Formular)
+  const flood = (total || 0) > 100;
 
   const { data: settings } = await supabase.from('website_settings').select('lead_owner, office_email').maybeSingle();
 
@@ -151,7 +154,7 @@ Deno.serve(async (req) => {
   // Mails
   // Bestätigung an den Kunden: bewusst ohne eingegebene Texte (auch ohne Namen), damit sich das Formular
   // nicht missbrauchen lässt, um fremden Adressen beliebige Inhalte von unserer Domain zu schicken.
-  const mailCustomer = await sendMail(
+  const mailCustomer = !flood && await sendMail(
     email,
     `Ihre ${meta.title} ist eingegangen (${reference})`,
     layout(`<p>Guten Tag,</p><p>vielen Dank, wir haben Ihre ${esc(meta.title)} erhalten. ${esc(meta.reply)}</p><p><strong>Ihre Vorgangsnummer: ${reference}</strong></p><p>Bei Rückfragen antworten Sie einfach auf diese E-Mail.</p><p style="margin-top:24px">Freundliche Grüße<br>Ihr Proximus-Team</p><p style="margin-top:24px;font-size:12px;color:#86868b">Sie haben diese Anfrage nicht gestellt? Dann können Sie diese E-Mail ignorieren.</p>`),
@@ -161,7 +164,7 @@ Deno.serve(async (req) => {
     ? await sendMail(
         settings.office_email,
         `${meta.title} von der Website: ${name} (${reference})`,
-        layout(`<p><strong>${esc(meta.title)}</strong> über die Website · ${reference}</p>${table(data)}<p style="margin-top:16px;color:#6e6e73">Liegt im Büro Manager unter Leads.</p>`),
+        layout(`<p><strong>${esc(meta.title)}</strong> über die Website · ${reference}</p>${flood ? '<p style="color:#b35f00">Gerade kommen ungewöhnlich viele Anfragen; der Kunde hat deshalb keine Bestätigungsmail bekommen.</p>' : ''}${table(data)}<p style="margin-top:16px;color:#6e6e73">Liegt im Büro Manager unter Leads.</p>`),
         email,
       )
     : false;
