@@ -8,23 +8,28 @@ import type { Profile } from '@/types';
 
 type Recent = { id: string; kind: string; reference: string; email: string; mail_customer: boolean; mail_office: boolean; created_at: string };
 
+// Gleiche Liste wie auf der Website (src/data/unternehmen.ts) und in der Edge Function
+const BERATER = ['Zaamin Kaan', 'Jolie Zakel', 'Emma Mikula', 'Tim Wiesemann', 'Jannis Heitkamp'];
+
 const KIND_LABEL: Record<string, string> = { nachricht: 'Nachricht', termin: 'Termin', angebot: 'Angebot', schaden: 'Schaden' };
 
 /** Wer die Anfragen von der Website bekommt und welche Büro-Adresse eine Kopie erhält. Nur für Admins. */
 export const WebsiteSettings = ({ users }: { users: Profile[] }) => {
   const [owner, setOwner] = useState('');
   const [officeEmail, setOfficeEmail] = useState('');
+  const [berater, setBerater] = useState<Record<string, string>>({});
   const [recent, setRecent] = useState<Recent[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     supabase
       .from('website_settings')
-      .select('lead_owner, office_email')
+      .select('lead_owner, office_email, berater')
       .maybeSingle()
       .then(({ data }) => {
         setOwner(data?.lead_owner || '');
         setOfficeEmail(data?.office_email || '');
+        setBerater((data?.berater as Record<string, string>) || {});
       });
     supabase
       .from('website_requests')
@@ -40,7 +45,7 @@ export const WebsiteSettings = ({ users }: { users: Profile[] }) => {
     setBusy(true);
     const { error } = await supabase
       .from('website_settings')
-      .upsert({ id: true, lead_owner: owner || null, office_email: mail || null, updated_at: new Date().toISOString() });
+      .upsert({ id: true, lead_owner: owner || null, office_email: mail || null, berater: Object.fromEntries(Object.entries(berater).filter(([, v]) => v)), updated_at: new Date().toISOString() });
     setBusy(false);
     if (error) toast.error('Speichern fehlgeschlagen');
     else toast.success('Gespeichert');
@@ -67,6 +72,22 @@ export const WebsiteSettings = ({ users }: { users: Profile[] }) => {
         <Field label="Kopie an Büro-Postfach">
           <input className="input" type="email" placeholder="buero@beispiel.de" value={officeEmail} onChange={(e) => setOfficeEmail(e.target.value)} />
         </Field>
+      </div>
+      <div className="mt-6">
+        <p className="mb-1 text-sm font-medium text-gray-900 dark:text-white">Berater auf der Website</p>
+        <p className="mb-3 text-xs text-gray-500">Wählt ein Kunde auf der Website einen Berater, geht der Termin an das zugeordnete Konto. Ohne Zuordnung landet er bei „Leads gehen an“.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {BERATER.map((name) => (
+            <Field key={name} label={name}>
+              <select className="input" value={berater[name] || ''} onChange={(e) => setBerater((b) => ({ ...b, [name]: e.target.value }))}>
+                <option value="">Kein Konto</option>
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>{p.full_name || p.email}</option>
+                ))}
+              </select>
+            </Field>
+          ))}
+        </div>
       </div>
       <div className="mt-4 flex justify-end">
         <Button onClick={save} loading={busy}>Speichern</Button>
