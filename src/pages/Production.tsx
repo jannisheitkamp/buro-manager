@@ -23,6 +23,8 @@ import { AREAS, areaLabel, calcCommission, maxYearsFor, methodOf, productByName,
 import { ProductPicker } from '@/components/ProductPicker';
 import { CommissionRates } from '@/components/Production/CommissionRates';
 import { Leaderboard } from '@/components/Production/Leaderboard';
+import { YearReview } from '@/components/Production/YearReview';
+import { buildYearReview } from '@/lib/yearReview';
 import { extractPdfText } from '@/utils/extractPdfText';
 import { parseContractFromText } from '@/utils/pdfParser';
 import { CATEGORY_COLORS } from '@/lib/chartTheme';
@@ -79,6 +81,7 @@ export const Production = () => {
   const thisYear = new Date().getFullYear();
   // Angezeigtes Jahr (auch Vorjahre); 'all' = alle Jahre
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(thisYear);
+  const [reviewOpen, setReviewOpen] = useState(false);
   // Lebenswerte-Stand laut Monatsliste (für angezeigtes und aktuelles Jahr)
   const [lvSnapshots, setLvSnapshots] = useState<LvSnapshot[]>([]);
   const [lvModalOpen, setLvModalOpen] = useState(false);
@@ -663,6 +666,13 @@ export const Production = () => {
       ? Number(myGoalProfile?.yearly_goal) || (Number(myGoalProfile?.monthly_goal) || 0) * 12
       : 0;
 
+  // Jahresrückblick: gewähltes Jahr (bei "Alle Jahre" das laufende), nur eigene Zahlen plus Team-Vergleich
+  const reviewYear = selectedYear === 'all' ? thisYear : selectedYear;
+  const yearReview = useMemo(
+      () => (reviewOpen && user ? buildYearReview(entries, lvSnapshots, user.id, reviewYear, Number(myGoalProfile?.yearly_goal) || (Number(myGoalProfile?.monthly_goal) || 0) * 12) : null),
+      [reviewOpen, user, entries, lvSnapshots, reviewYear, myGoalProfile?.yearly_goal, myGoalProfile?.monthly_goal],
+  );
+
   // Eigene Verträge in der aktuellen Auswahl (Sparte, Suche) für die Exporte
   const ownForExport = () => {
       const search = searchQuery.toLowerCase();
@@ -765,6 +775,9 @@ export const Production = () => {
                         {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
                         <option value="all">Alle Jahre</option>
                     </select>
+                    <button type="button" className="btn-secondary" onClick={() => setReviewOpen(true)} disabled={loading} title="Dein Jahr im Antragsbuch">
+                        <Sparkles className="h-4 w-4" /> Rückblick {selectedYear === 'all' ? thisYear : selectedYear}
+                    </button>
                     <button type="button" className="btn-secondary" onClick={() => { setLvUserId(user?.id || ''); setLvModalOpen(true); }}>
                         <ListChecks className="h-4 w-4" /> LW-Stand
                     </button>
@@ -1371,6 +1384,9 @@ export const Production = () => {
             isDestructive
         />
 
+        {yearReview && (
+            <YearReview open={reviewOpen} onClose={() => setReviewOpen(false)} review={yearReview} name={profile?.full_name || user?.email || ''} />
+        )}
     </div>
   );
 };
