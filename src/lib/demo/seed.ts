@@ -269,6 +269,32 @@ export function createSeed(): DemoDb {
     created_at: at(-3 * (i + 1), 10), updated_at: at(-i, 10),
   }));
 
+  /* ---------------- Anfragen von der Website ---------------- */
+  // So sieht es aus, wenn Kunden über die Proximus-Website schreiben: Lead + Protokoll + Mitteilung
+  const webRequests = [
+    { kind: 'termin', ref: 'TE', name: ['Lea', 'Brandt'], product: 'Berufsunfähigkeit', hours: -2, data: { art: 'Vor Ort', thema: 'Berufsunfähigkeit', datum: workday(2).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }), zeit: '10:00', plz: '59379', berater: 'Alex Berger' } },
+    { kind: 'angebot', ref: 'AN', name: ['Murat', 'Seidel'], product: 'Hausrat', hours: -26, data: { sparte: 'Hausrat', wohnflaeche: '78', ort: 'Dortmund' } },
+    { kind: 'nachricht', ref: 'KT', name: ['Ines', 'Roth'], product: 'Adressänderung', hours: -50, data: { betreff: 'Adressänderung', nachricht: 'Wir sind umgezogen, bitte neue Adresse für alle Verträge eintragen.' } },
+    { kind: 'schaden', ref: 'SCH', name: ['Ben', 'Krüger'], product: 'Schaden: Wasserschaden', hours: -75, data: { art: 'Wasserschaden', beschreibung: 'Waschmaschinenschlauch geplatzt, Küchenboden nass.', hoehe: 'ca. 1.500 €' } },
+  ];
+  const TITLE: Record<string, string> = { termin: 'Terminanfrage', angebot: 'Angebotsanfrage', nachricht: 'Nachricht', schaden: 'Schadenmeldung' };
+  const LABEL: Record<string, string> = { art: 'Art', thema: 'Thema', datum: 'Datum', zeit: 'Uhrzeit', plz: 'PLZ', berater: 'Wunschberater', sparte: 'Versicherung', wohnflaeche: 'Wohnfläche (m²)', ort: 'Ort', betreff: 'Anliegen', nachricht: 'Nachricht', beschreibung: 'Hergang', hoehe: 'Geschätzte Höhe' };
+  const website_requests: any[] = [];
+  for (const [i, w] of webRequests.entries()) {
+    const created = new Date(Date.now() + w.hours * 3600_000).toISOString();
+    const reference = `${w.ref}-${Y}-${(0xa1b2c3 + i * 4099).toString(16).toUpperCase().slice(0, 6)}`;
+    const email = `${w.name[0].toLowerCase()}.${w.name[1].toLowerCase().replace('ü', 'ue')}@example.com`;
+    const lead = {
+      id: crypto.randomUUID(), user_id: ME, customer_name: w.name.join(' '), status: 'new', product: w.product,
+      phone: `0171 ${4400000 + i * 24680}`, email, availability: 'tagsüber',
+      notes: [`Über die Website: ${TITLE[w.kind]} ${reference}`, ...Object.entries(w.data).map(([k, v]) => `${LABEL[k] || k}: ${v}`)].join('\n'),
+      next_call_at: null, last_call_at: null, call_attempts: 0, next_call_notified_at: null, created_at: created, updated_at: created,
+    };
+    leads.unshift(lead);
+    website_requests.push({ id: crypto.randomUUID(), kind: w.kind, reference, email, ip_hash: 'demo', lead_id: lead.id, payload: w.data, mail_customer: true, mail_office: true, created_at: created });
+  }
+  const website_settings = [{ id: true, lead_owner: ME, office_email: 'buero@example.com', updated_at: at(-10, 9) }];
+
   /* ---------------- Pakete ---------------- */
   const parcels = [
     { recipient_id: ME, carrier: 'DHL', location: 'Empfang', status: 'pending', created_at: at(0, 9, 40), tracking_number: null },
@@ -341,6 +367,7 @@ export function createSeed(): DemoDb {
     { kind: 'absence_request', title: 'Urlaub-Antrag von Jonas', body: `${ymd(addDays(21)).slice(8)}.${ymd(addDays(21)).slice(5, 7)}. bis ${ymd(addDays(30)).slice(8)}.${ymd(addDays(30)).slice(5, 7)}.`, link: '/calendar', created_at: at(-1, 16) },
     { kind: 'callback', title: 'Neuer Rückruf für dich', body: 'Greta Hartmann: Fragen zur Hausratversicherung', link: '/calls?tab=tasks', created_at: at(0, 9, 12) },
     { kind: 'parcel', title: 'Paket für dich', body: 'DHL, liegt am Empfang', link: '/parcels', created_at: at(0, 9, 40) },
+    { kind: 'info', title: 'Neuer Termin für dich von der Website', body: 'Lea Brandt · Berufsunfähigkeit', link: '/leads', created_at: website_requests[0].created_at },
   ].map((n) => ({ id: crypto.randomUUID(), user_id: ME, read_at: null, pushed_at: null, ...n }));
 
   const user_badges = [
@@ -491,6 +518,8 @@ export function createSeed(): DemoDb {
     callbacks,
     call_logs,
     leads,
+    website_requests,
+    website_settings,
     parcels,
     absences,
     vacation_carryover: [],
