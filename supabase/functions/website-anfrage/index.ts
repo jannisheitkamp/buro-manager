@@ -35,7 +35,7 @@ const LABELS: Record<string, string> = {
 const SKIP = new Set(['datenschutz', 'richtigkeit']);
 
 // Berater, die auf der Website wählbar sind (gleiche Liste wie src/data/unternehmen.ts der Website).
-// Hat jemand davon ein Konto im Büro Manager (gleicher Name), geht der Termin direkt an diese Person.
+// Welches Konto zu welchem Berater gehört, legen Admins in der Verwaltung fest (website_settings.berater).
 const BERATER = new Set(['Zaamin Kaan', 'Jolie Zakel', 'Emma Mikula', 'Tim Wiesemann', 'Jannis Heitkamp']);
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
   // damit weder fremde Postfächer noch Büro-Postfach und Handys geflutet werden
   const flood = (total || 0) > 100;
 
-  const { data: settings } = await supabase.from('website_settings').select('lead_owner, office_email').maybeSingle();
+  const { data: settings } = await supabase.from('website_settings').select('lead_owner, office_email, berater').maybeSingle();
 
   // Beim Überschreiten der Grenze genau einmal warnen (Push und Büro-Postfach), statt still zu bleiben
   if ((total || 0) === 101) {
@@ -163,10 +163,12 @@ Deno.serve(async (req) => {
     if (settings?.office_email) await sendMail(settings.office_email, 'Ungewöhnlich viele Website-Anfragen', layout(`<p>${text}</p>`));
   }
 
-  // Gewählter Berater mit eigenem Konto bekommt den Termin selbst, sonst die eingestellte Person
+  // Gewählter Berater mit zugeordnetem Konto bekommt den Termin selbst, sonst die eingestellte Person.
+  // Zuordnung nur über die Admin-Einstellung, nie über den Anzeigenamen (den kann jeder selbst ändern).
   let owner = settings?.lead_owner ?? null;
-  if (berater) {
-    const { data: person } = await supabase.from('profiles').select('id').eq('full_name', berater).eq('is_approved', true).limit(1).maybeSingle();
+  const mapped = berater ? (settings?.berater as Record<string, string> | null)?.[berater] : null;
+  if (mapped) {
+    const { data: person } = await supabase.from('profiles').select('id').eq('id', mapped).eq('is_approved', true).maybeSingle();
     if (person) owner = person.id;
   }
 

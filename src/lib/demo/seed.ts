@@ -293,7 +293,7 @@ export function createSeed(): DemoDb {
     leads.unshift(lead);
     website_requests.push({ id: crypto.randomUUID(), kind: w.kind, reference, email, ip_hash: 'demo', lead_id: lead.id, payload: w.data, mail_customer: true, mail_office: true, created_at: created });
   }
-  const website_settings = [{ id: true, lead_owner: ME, office_email: 'buero@example.com', updated_at: at(-10, 9) }];
+  const website_settings = [{ id: true, lead_owner: ME, office_email: 'buero@example.com', berater: {}, updated_at: at(-10, 9) }];
 
   /* ---------------- Pakete ---------------- */
   const parcels = [
