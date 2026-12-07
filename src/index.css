@@ -462,3 +462,11 @@
 .dark .focus\:bg-sky-50:focus:not([class*="dark:focus:bg-"]):not(.keep-light) { background-color: theme(colors.sky.500 / 12%); }
 .dark .focus\:bg-sky-100:focus:not([class*="dark:focus:bg-"]):not(.keep-light) { background-color: theme(colors.sky.500 / 18%); }
 .dark .focus\:bg-sky-200:focus:not([class*="dark:focus:bg-"]):not(.keep-light) { background-color: theme(colors.sky.500 / 25%); }
+
+/* Privatsphäre-Modus (src/lib/privacy.ts): vertrauliche Stellen unscharf */
+html.privacy [data-pv],
+html.privacy [data-private] {
+  filter: blur(6px);
+  transition: filter 0.15s ease;
+}
+html.privacy svg [data-pv] { filter: blur(3px); }

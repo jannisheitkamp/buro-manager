@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu as MenuRoot, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { Bot, LogOut, Menu, Moon, Search, Sun, X, UserCircle, Shield, Grid2x2 } from 'lucide-react';
+import { Bot, Eye, EyeOff, LogOut, Menu, Moon, Search, Sun, X, UserCircle, Shield, Grid2x2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useTheme } from '@/hooks/useTheme';
+import { restorePrivacy, usePrivacy } from '@/lib/privacy';
 import { IS_DEMO, supabase } from '@/lib/supabase';
 import { useTrainingAccess } from '@/hooks/useTrainingAccess';
 import { ADMIN_ITEM, NAV_GROUPS, PROFILE_ITEM, findGroup, findNavItem, isActivePath, type NavGroup } from '@/lib/navigation';
@@ -123,7 +124,7 @@ const Sidebar = ({ pendingCount, inboxCount, onNavigate }: { pendingCount: numbe
           <SidebarLink to={ADMIN_ITEM.href} icon={Shield} label={ADMIN_ITEM.name} active={isActivePath(pathname, ADMIN_ITEM.href)} onNavigate={onNavigate} />
         </div>
       )}
-      <p className="px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 text-2xs text-gray-400">Entwickelt von Jannis Heitkamp</p>
+      <p data-privacy-ignore className="px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 text-2xs text-gray-400">Entwickelt von Jannis Heitkamp</p>
     </div>
   );
 };
@@ -188,6 +189,7 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
   const { isDark, toggleTheme } = useTheme();
   const openSearch = useCommandPalette((s) => s.setOpen);
   const assistant = useAssistant();
+  const privacy = usePrivacy();
   const group = findGroup(location.pathname);
   const current = group?.items.find((i) => isActivePath(location.pathname, i.href, location.search)) || findNavItem(location.pathname);
 
@@ -223,6 +225,16 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
           <Bot className="h-[18px] w-[18px]" />
         </button>
         <NotificationCenter />
+        <button
+          type="button"
+          onClick={privacy.toggle}
+          className={cn('btn-icon', privacy.on && 'bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300')}
+          aria-pressed={privacy.on}
+          aria-label="Privatsphäre-Modus"
+          title={privacy.on ? 'Privatsphäre-Modus aus' : 'Privatsphäre-Modus: Namen und Beträge unscharf'}
+        >
+          {privacy.on ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+        </button>
         <button type="button" onClick={toggleTheme} className="btn-icon" aria-label={isDark ? 'Hell' : 'Dunkel'} title={isDark ? 'Helles Design' : 'Dunkles Design'}>
           {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
         </button>
@@ -284,6 +296,11 @@ export const Layout = () => {
   const inboxCount = useInboxCount(location.pathname);
 
   useNotifications();
+
+  // Eingeschalteten Privatsphäre-Modus nach dem Neuladen wiederherstellen
+  useEffect(() => {
+    restorePrivacy();
+  }, []);
 
   // Nicht freigeschaltete Konten umleiten
   useEffect(() => {

@@ -286,6 +286,7 @@ export const Avatar = ({
   };
   return (
     <span
+      data-private=""
       className={cn(
         'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 font-semibold text-brand-800 dark:bg-brand-900 dark:text-brand-200',
         ring && 'ring-2 ring-white dark:ring-gray-800',
