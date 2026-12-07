@@ -30,9 +30,13 @@ const LABELS: Record<string, string> = {
   schutz: 'Gewünschter Schutz', wohnsituation: 'Wohnsituation', anrede: 'Anrede', vorname: 'Vorname', nachname: 'Nachname', firma: 'Firma',
   strasse: 'Straße', ort: 'Ort', email: 'E-Mail', telefon: 'Telefon', kontaktweg: 'Kontakt per', erreichbar: 'Erreichbar',
   beschreibung: 'Hergang', hoehe: 'Geschätzte Höhe', polizei: 'Polizei', aktenzeichen: 'Aktenzeichen', personen: 'Personenschaden',
-  kennzeichen: 'Kennzeichen', gegner: 'Beteiligte', dateien: 'Fotos/Belege',
+  kennzeichen: 'Kennzeichen', gegner: 'Beteiligte', dateien: 'Fotos/Belege', berater: 'Wunschberater',
 };
 const SKIP = new Set(['datenschutz', 'richtigkeit']);
+
+// Berater, die auf der Website wählbar sind (gleiche Liste wie src/data/unternehmen.ts der Website).
+// Hat jemand davon ein Konto im Büro Manager (gleicher Name), geht der Termin direkt an diese Person.
+const BERATER = new Set(['Zaamin Kaan', 'Jolie Zakel', 'Emma Mikula', 'Tim Wiesemann', 'Jannis Heitkamp']);
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -114,6 +118,9 @@ Deno.serve(async (req) => {
   const email = (data.email || '').toLowerCase();
   // eslint-disable-next-line no-control-regex
   const name = ([data.vorname, data.nachname].filter(Boolean).join(' ') || data.firma || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 120);
+  // Nur bekannte Berater übernehmen, alles andere verwerfen
+  const berater = kind === 'termin' && data.berater && BERATER.has(data.berater) ? data.berater : null;
+  if (!berater) delete data.berater;
   if (!EMAIL.test(email) || !name) return json({ error: 'Bitte Name und gültige E-Mail-Adresse angeben.' }, 400, origin);
 
   // Spam-Bremse: Platz zuerst reservieren, dann zählen (gleichzeitige Anfragen können nicht durchrutschen).
@@ -156,28 +163,36 @@ Deno.serve(async (req) => {
     if (settings?.office_email) await sendMail(settings.office_email, 'Ungewöhnlich viele Website-Anfragen', layout(`<p>${text}</p>`));
   }
 
+  // Gewählter Berater mit eigenem Konto bekommt den Termin selbst, sonst die eingestellte Person
+  let owner = settings?.lead_owner ?? null;
+  if (berater) {
+    const { data: person } = await supabase.from('profiles').select('id').eq('full_name', berater).eq('is_approved', true).limit(1).maybeSingle();
+    if (person) owner = person.id;
+  }
+
   // Lead für die zuständige Person anlegen
   const product = kind === 'angebot' ? data.sparte : kind === 'termin' ? data.thema : kind === 'schaden' ? `Schaden: ${data.art || ''}` : data.betreff;
   const notes = [`Über die Website: ${meta.title} ${reference}`, ...Object.entries(data).filter(([k]) => !['vorname', 'nachname', 'email', 'telefon'].includes(k)).map(([k, v]) => `${LABELS[k] || k}: ${v}`)].join('\n');
   let leadId: string | null = null;
-  if (settings?.lead_owner) {
+  if (owner) {
     const { data: lead, error } = await supabase
       .from('leads')
-      .insert({ user_id: settings.lead_owner, customer_name: name, email, phone: data.telefon || null, product: product?.slice(0, 120) || meta.title, availability: data.erreichbar || null, notes: notes.slice(0, 8000), status: 'new' })
+      .insert({ user_id: owner, customer_name: name, email, phone: data.telefon || null, product: product?.slice(0, 120) || meta.title, availability: data.erreichbar || null, notes: notes.slice(0, 8000), status: 'new' })
       .select('id')
       .single();
     if (error) console.error('Lead', error.message);
     leadId = lead?.id ?? null;
-    if (!flood) await supabase.from('notifications').insert({ user_id: settings.lead_owner, kind: 'info', title: `Neue ${meta.title} von der Website`, body: `${name}${product ? ` · ${product}` : ''}`, link: '/leads' });
+    if (!flood) await supabase.from('notifications').insert({ user_id: owner, kind: 'info', title: berater ? `Neuer Termin für dich von der Website` : `Neue ${meta.title} von der Website`, body: `${name}${product ? ` · ${product}` : ''}`, link: '/leads' });
   }
 
   // Mails
   // Bestätigung an den Kunden: bewusst ohne eingegebene Texte (auch ohne Namen), damit sich das Formular
   // nicht missbrauchen lässt, um fremden Adressen beliebige Inhalte von unserer Domain zu schicken.
+  // Einzige Ausnahme: der Beratername, und der stammt aus der festen Liste BERATER.
   const mailCustomer = !flood && await sendMail(
     email,
     `Ihre ${meta.title} ist eingegangen (${reference})`,
-    layout(`<p>Guten Tag,</p><p>vielen Dank, wir haben Ihre ${esc(meta.title)} erhalten. ${esc(meta.reply)}</p><p><strong>Ihre Vorgangsnummer: ${reference}</strong></p><p>Bei Rückfragen antworten Sie einfach auf diese E-Mail.</p><p style="margin-top:24px">Freundliche Grüße<br>Ihr Proximus-Team</p><p style="margin-top:24px;font-size:12px;color:#86868b">Sie haben diese Anfrage nicht gestellt? Dann können Sie diese E-Mail ignorieren.</p>`),
+    layout(`<p>Guten Tag,</p><p>vielen Dank, wir haben Ihre ${esc(meta.title)} erhalten. ${esc(meta.reply)}${berater ? ` Ihr Berater ist ${esc(berater)}.` : ''}</p><p><strong>Ihre Vorgangsnummer: ${reference}</strong></p><p>Bei Rückfragen antworten Sie einfach auf diese E-Mail.</p><p style="margin-top:24px">Freundliche Grüße<br>Ihr Proximus-Team</p><p style="margin-top:24px;font-size:12px;color:#86868b">Sie haben diese Anfrage nicht gestellt? Dann können Sie diese E-Mail ignorieren.</p>`),
     settings?.office_email || undefined,
   );
   const mailOffice = settings?.office_email && !flood

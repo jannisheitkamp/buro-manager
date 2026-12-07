@@ -261,7 +261,7 @@ export const Board = () => {
               placeholder="Worum geht es?"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              className="w-full rounded-xl border-transparent bg-gray-50/50 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 px-4 py-3 text-sm transition-all"
+              className="w-full rounded-xl border-transparent bg-gray-50/50 dark:bg-gray-900/40 dark:text-white focus:bg-white dark:focus:bg-gray-900 focus:ring-2 focus:ring-indigo-500/20 px-4 py-3 text-sm transition-all"
             />
           </div>
 
@@ -275,7 +275,7 @@ export const Board = () => {
               placeholder="Details..."
               value={formData.content}
               onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-              className="w-full rounded-xl border-transparent bg-gray-50/50 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 px-4 py-3 text-sm transition-all resize-none"
+              className="w-full rounded-xl border-transparent bg-gray-50/50 dark:bg-gray-900/40 dark:text-white focus:bg-white dark:focus:bg-gray-900 focus:ring-2 focus:ring-indigo-500/20 px-4 py-3 text-sm transition-all resize-none"
             />
           </div>
 

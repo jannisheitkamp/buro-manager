@@ -128,7 +128,7 @@ export const MfaSetup = () => {
 
       {step === 'qr' && (
         <div className="space-y-5">
-          <div className="flex justify-center rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700">
+          <div className="keep-light flex justify-center rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700">
             {qrCode && <img src={qrCode} alt="QR-Code für die Authenticator-App" className="h-48 w-48" />}
           </div>
           <div>

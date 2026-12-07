@@ -906,7 +906,7 @@ export const Calendar = () => {
                           <button type="button" onClick={() => sigPad.current?.clear()} className="text-indigo-500 hover:text-indigo-700 underline">Löschen</button>
                       </label>
                       {/* Immer weißer Grund und dunkle Tinte, sonst ist die Unterschrift im PDF unsichtbar */}
-                      <div className="bg-white border-2 border-dashed border-indigo-200 dark:border-indigo-800 rounded-xl overflow-hidden touch-none">
+                      <div className="keep-light bg-white border-2 border-dashed border-indigo-200 dark:border-indigo-800 rounded-xl overflow-hidden touch-none">
                           <SignatureCanvas 
                               ref={sigPad}
                               canvasProps={{className: 'w-full h-32 cursor-crosshair'}}
@@ -1024,7 +1024,7 @@ export const Calendar = () => {
                 <span>Unterschrift (erscheint im PDF)</span>
                 <button type="button" onClick={() => approvalSigPad.current?.clear()} className="text-indigo-500 hover:text-indigo-700 underline">Löschen</button>
               </div>
-              <div className="bg-white border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden touch-none">
+              <div className="keep-light bg-white border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden touch-none">
                 <SignatureCanvas ref={approvalSigPad} canvasProps={{ className: 'w-full h-32 cursor-crosshair' }} backgroundColor="transparent" penColor="#1e293b" />
               </div>
             </div>
