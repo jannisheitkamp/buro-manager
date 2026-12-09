@@ -27,7 +27,8 @@ export default defineConfig({
     }),
     tsconfigPaths(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // Neue Version wartet, bis lib/pwaUpdate sie lädt (kein Neuladen mitten in einer Eingabe)
+      registerType: 'prompt',
       includeAssets: ['favicon.svg'],
       workbox: {
         maximumFileSizeToCacheInBytes: 3000000,
