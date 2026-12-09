@@ -19,7 +19,7 @@ import { CourtagePanel } from '@/components/Production/CourtagePanel';
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
 import { CANCEL_REASONS, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
-import { AREAS, areaLabel, calcCommission, maxYearsFor, methodOf, productByName, useProducts } from '@/lib/products';
+import { AREAS, areaLabel, calcWithReplacement, isReplaceable, maxYearsFor, methodOf, productByName, useProducts } from '@/lib/products';
 import { ProductPicker } from '@/components/ProductPicker';
 import { CommissionRates } from '@/components/Production/CommissionRates';
 import { Leaderboard } from '@/components/Production/Leaderboard';
@@ -228,6 +228,13 @@ export const Production = () => {
   const [subCategory, setSubCategory] = useState('Leben');
   // Anlage-, Bauspar- oder Darlehenssumme (Rechenart „Prozent der Vertragssumme“)
   const [contractSum, setContractSum] = useState<number | ''>('');
+  // Ersatzantrag: ersetzt einen Vorvertrag, Lebenswerte nur auf den Mehrbeitrag
+  const [isReplacement, setIsReplacement] = useState(false);
+  const [prevPolicyNumber, setPrevPolicyNumber] = useState('');
+  const [prevNet, setPrevNet] = useState<number | ''>('');
+  const [prevGross, setPrevGross] = useState<number | ''>('');
+  const [prevPaymentMethod, setPrevPaymentMethod] = useState('monthly');
+  const [extraYearly, setExtraYearly] = useState<{ net: number; gross: number } | null>(null);
   
   // Basic Info
   const [policyNumber, setPolicyNumber] = useState('');
@@ -294,10 +301,14 @@ export const Production = () => {
     // Ein von Hand eingetragener Faktor geht vor (sonst würde er bei jeder Änderung überschrieben)
     const lvFactor = manualLvFactor !== null ? manualLvFactor : product?.lv_factor ?? 0;
     // Provision und Lebenswerte höchstens auf 35 Jahre, bei BU auf 45 Jahre
-    const result = calcCommission(method, {
+    const previous = isReplacement && isReplaceable(method)
+        ? { net: Number(prevNet) || 0, gross: Number(prevGross) || 0, paymentMethod: prevPaymentMethod }
+        : null;
+    const result = calcWithReplacement(method, {
         rate, net: netP, gross: grossP, factor, duration, installments: courtageInstallments(startDate, paymentMethod),
         contractSum: Number(contractSum) || 0, lvFactor, maxYears: maxYearsFor(subCategory),
-    });
+    }, previous);
+    setExtraYearly(result.extraNetYearly === null ? null : { net: result.extraNetYearly, gross: result.extraGrossYearly ?? 0 });
 
     setCommissionRate(rate);
     setValuationSum(result.valuation);
@@ -305,9 +316,15 @@ export const Production = () => {
     setLifeValueFactor(lvFactor);
     setLifeValues(result.lifeValues);
 
-  }, [netPremium, grossPremium, duration, paymentMethod, subCategory, userRates, manualLvFactor, startDate, contractSum, products]); 
+  }, [netPremium, grossPremium, duration, paymentMethod, subCategory, userRates, manualLvFactor, startDate, contractSum, products, isReplacement, prevNet, prevGross, prevPaymentMethod]); 
   
   const formMethod = productByName(subCategory)?.calc_method || 'courtage_rate';
+  // Vorvertrag im Antragsbuch (nur Anzeige, wird nicht verändert)
+  const previousEntry = useMemo(() => {
+      const nr = prevPolicyNumber.trim().toLowerCase();
+      if (!isReplacement || !nr) return null;
+      return entries.find(e => e.id !== editingId && String(e.policy_number || '').trim().toLowerCase() === nr) || null;
+  }, [entries, isReplacement, prevPolicyNumber, editingId]);
   // Meistgenutzte eigene Produkte als Favoriten in der Auswahl
   const favoriteProducts = useMemo(() => {
       const counts = new Map<string, number>();
@@ -400,6 +417,16 @@ export const Production = () => {
             notes,
             life_values: lifeValues,
             life_value_factor: lifeValueFactor,
+            ...(() => {
+                const replacement = isReplacement && isReplaceable(productByName(subCategory)?.calc_method || 'courtage_rate');
+                return {
+                    is_replacement: replacement,
+                    previous_policy_number: replacement ? prevPolicyNumber.trim() : null,
+                    previous_net_premium: replacement ? Number(prevNet) || 0 : null,
+                    previous_gross_premium: replacement ? Number(prevGross) || 0 : null,
+                    previous_payment_method: replacement ? prevPaymentMethod : null,
+                };
+            })(),
         };
 
         if (editingId) {
@@ -463,6 +490,11 @@ export const Production = () => {
       setNetPremium('');
       setGrossPremium('');
       setContractSum('');
+      setIsReplacement(false);
+      setPrevPolicyNumber('');
+      setPrevNet('');
+      setPrevGross('');
+      setPrevPaymentMethod('monthly');
       setDuration(1);
       setPaymentMethod('monthly');
       setNotes('');
@@ -496,6 +528,11 @@ export const Production = () => {
       setNetPremium(entry.net_premium || '');
       setGrossPremium(entry.gross_premium || '');
       setContractSum(productByName(entry.sub_category)?.calc_method === 'percent_sum' ? Number(entry.valuation_sum) || '' : '');
+      setIsReplacement(!!entry.is_replacement);
+      setPrevPolicyNumber(entry.previous_policy_number || '');
+      setPrevNet(entry.previous_net_premium ?? '');
+      setPrevGross(entry.previous_gross_premium ?? '');
+      setPrevPaymentMethod(entry.previous_payment_method || entry.payment_method || 'monthly');
       setNotes(entry.notes || '');
       setLifeValues(entry.life_values || 0);
       setLifeValueFactor(entry.life_value_factor || 0);
@@ -934,6 +971,9 @@ export const Production = () => {
                                                                     {entry.sub_category || categoryLabel(entry.category)}
                                                                 </span>
                                                                 <span className="font-mono">{entry.policy_number || 'ohne Nr.'}</span>
+                                                                {entry.is_replacement && (
+                                                                    <span title={`Ersatzantrag für ${entry.previous_policy_number || 'Vorvertrag'}`} className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Ersatz</span>
+                                                                )}
                                                                 <span>{format(new Date(entry.submission_date), 'dd.MM.yy')}</span>
                                                                 {(docCounts.get(entry.id) || 0) > 0 && (
                                                                     <button type="button" onClick={() => handleEdit(entry)} className="inline-flex items-center gap-0.5 rounded p-0.5 text-brand-600 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-900/40" title="Dokumente ansehen" aria-label={`${docCounts.get(entry.id)} Dokumente ansehen`}>
@@ -1197,6 +1237,63 @@ export const Production = () => {
                             <Field label="Eingereicht am" htmlFor="pf-sub-date"><input id="pf-sub-date" type="date" required value={submissionDate} onChange={e => setSubmissionDate(e.target.value)} className="input" /></Field>
                         </div>
 
+                        {isReplaceable(formMethod) && (
+                            <div className={cn('rounded-lg border p-4', isReplacement ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20' : 'border-gray-200 dark:border-gray-700')}>
+                                <label className="flex cursor-pointer items-start gap-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={isReplacement}
+                                        onChange={(e) => {
+                                            setIsReplacement(e.target.checked);
+                                            if (e.target.checked && !prevPolicyNumber) setPrevPaymentMethod(paymentMethod);
+                                        }}
+                                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                                    />
+                                    <span>
+                                        <span className="block text-sm font-medium text-gray-900 dark:text-white">Ersatzantrag</span>
+                                        <span className="block text-xs text-gray-500">
+                                            Ersetzt einen bestehenden Vertrag. Lebenswerte gibt es nur auf den Mehrbeitrag{formIsCourtage ? ', die Courtage auf den vollen Beitrag.' : ', die Abschlussprovision ebenfalls nur auf den Mehrbeitrag.'}
+                                        </span>
+                                    </span>
+                                </label>
+                                {isReplacement && (
+                                    <>
+                                        <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                                            <Field label="Vorvertragsnummer" htmlFor="pf-prev-nr" className="col-span-2 sm:col-span-1">
+                                                <input id="pf-prev-nr" type="text" required value={prevPolicyNumber} onChange={e => setPrevPolicyNumber(e.target.value)} className="input font-mono" />
+                                            </Field>
+                                            <Field label="Zahlweise Vorvertrag" htmlFor="pf-prev-pay" className="col-span-2 sm:col-span-1">
+                                                <select id="pf-prev-pay" value={prevPaymentMethod} onChange={e => setPrevPaymentMethod(e.target.value)} className="input">
+                                                    <option value="monthly">Monatlich</option>
+                                                    <option value="quarterly">Vierteljährlich</option>
+                                                    <option value="half_yearly">Halbjährlich</option>
+                                                    <option value="yearly">Jährlich</option>
+                                                    <option value="one_time">Einmalbeitrag</option>
+                                                </select>
+                                            </Field>
+                                            <Field label="Vorheriger Beitrag netto" htmlFor="pf-prev-net">
+                                                <div className="relative">
+                                                    <input id="pf-prev-net" type="number" step="0.01" min={0} required inputMode="decimal" value={prevNet} onChange={e => setPrevNet(e.target.value ? Number(e.target.value) : '')} className="input tabular pr-8" />
+                                                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">€</span>
+                                                </div>
+                                            </Field>
+                                            <Field label="Vorheriger Beitrag brutto" htmlFor="pf-prev-gross">
+                                                <div className="relative">
+                                                    <input id="pf-prev-gross" type="number" step="0.01" min={0} required inputMode="decimal" value={prevGross} onChange={e => setPrevGross(e.target.value ? Number(e.target.value) : '')} className="input tabular pr-8" />
+                                                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">€</span>
+                                                </div>
+                                            </Field>
+                                        </div>
+                                        {previousEntry && (
+                                            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300">
+                                                Vorvertrag im Antragsbuch gefunden: <strong>{[previousEntry.customer_name, previousEntry.customer_firstname].filter(Boolean).join(', ')}</strong> · {previousEntry.sub_category} · eingereicht {previousEntry.submission_date ? format(new Date(`${previousEntry.submission_date}T00:00:00`), 'dd.MM.yyyy') : '–'}. Der Eintrag bleibt unverändert.
+                                            </p>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        )}
+
                         <details className="group rounded-lg border border-gray-200 dark:border-gray-700" open={!!(startDate || policingDate || commissionReceivedDate || notes)}>
                             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200">
                                 Weitere Angaben
@@ -1288,6 +1385,16 @@ export const Production = () => {
                                     <dd className="tabular pt-1.5 font-semibold text-brand-700 dark:text-brand-300">{new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(lifeValues)}</dd>
                                 </div>
                             </dl>
+                            {extraYearly && (
+                                <div className="rounded-lg bg-amber-100/70 px-3 py-2 text-xs text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
+                                    <p className="font-semibold">Ersatzantrag: Mehrbeitrag pro Jahr</p>
+                                    <p className="tabular mt-0.5">{formatCurrency(extraYearly.net)} netto · {formatCurrency(extraYearly.gross)} brutto</p>
+                                    <p className="mt-1">
+                                        {formIsCourtage ? 'Lebenswerte nur auf den Mehrbeitrag, Courtage auf den vollen Beitrag.' : 'Provision und Lebenswerte nur auf den Mehrbeitrag.'}
+                                        {lifeValues === 0 && (formIsCourtage ? ' Kein Mehrbeitrag (netto), daher 0 Lebenswerte.' : ' Kein Mehrbeitrag, daher 0 Lebenswerte und 0 Provision.')}
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     </aside>
                 </form>

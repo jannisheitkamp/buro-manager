@@ -170,6 +170,20 @@ export function createSeed(): DemoDb {
   // Ein guter Monat: ein größerer Lebensvertrag diesen Monat
   production.push(contract({ user: ME, sub: 'Leben', submitted: workday(-2), start: new Date(Y, thisMonth + 1, 1), pay: 'monthly', gross: 55, net: 44, duration: 30, status: 'submitted', customer: ['Paula', 'Albers'] }));
   production.push(contract({ user: ME, sub: 'PHV', submitted: workday(-2), start: new Date(Y, thisMonth + 1, 1), pay: 'yearly', gross: 79, status: 'submitted', customer: ['Paula', 'Albers'] }));
+  // Ersatzantrag: Hausrat von 12 € auf 18 € monatlich umgestellt; Lebenswerte nur auf 6 € Mehrbeitrag, Courtage auf alles
+  {
+    const old = contract({ user: ME, sub: 'HR', submitted: new Date(Y - 1, 2, 10), start: new Date(Y - 1, 3, 1), pay: 'monthly', gross: 14.28, net: 12, status: 'policed', customer: ['Paula', 'Albers'] });
+    const repl = contract({ user: ME, sub: 'HR', submitted: workday(-1), start: new Date(Y, thisMonth + 1, 1), pay: 'monthly', gross: 21.42, net: 18, status: 'submitted', customer: ['Paula', 'Albers'] });
+    production.push(old, {
+      ...repl,
+      life_values: (18 - 12) * 12 * repl.life_value_factor,
+      is_replacement: true,
+      previous_policy_number: old.policy_number,
+      previous_net_premium: 12,
+      previous_gross_premium: 14.28,
+      previous_payment_method: 'monthly',
+    });
+  }
   // Sachverträge aus dem Vorjahr: bringen dieses Jahr Courtage, ein Teil ist in der Wechselfrist
   for (let k = 0; k < 7; k++) {
     const sub = pick(['PHV', 'HR', 'KFZ', 'KFZ', 'Sach', 'Rechtsschutz']);

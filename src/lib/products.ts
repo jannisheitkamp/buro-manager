@@ -172,3 +172,44 @@ export function calcCommission(
   }
   return { valuation, commission, lifeValues: lvBase * o.lvFactor };
 }
+
+/** Zahlungen pro Jahr je Zahlweise (Einmalbeitrag zählt wie jährlich) */
+export const PAYMENTS_PER_YEAR: Record<string, number> = { monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1, one_time: 1 };
+export const paymentsPerYear = (paymentMethod: string | null | undefined) => PAYMENTS_PER_YEAR[paymentMethod || 'monthly'] ?? 12;
+
+/** Rechenarten mit Beitrag: nur hier gibt es einen Ersatzantrag mit Mehrbeitrag */
+export const REPLACEABLE_METHODS: CalcMethod[] = ['promille_sum', 'monthly_multiple', 'percent_yearly', 'courtage_rate'];
+export const isReplaceable = (method: CalcMethod) => REPLACEABLE_METHODS.includes(method);
+
+export type PreviousContract = { net: number; gross: number; paymentMethod: string };
+
+/**
+ * Berechnung mit Ersatzantrag.
+ * Lebenswerte gibt es nur auf den Mehrbeitrag gegenüber dem Vorvertrag. Laufende Courtage gibt es
+ * trotzdem auf den vollen Beitrag. Abschlussprovision gibt es nur auf den Mehrbeitrag.
+ * Der alte Beitrag wird über den Jahresbeitrag auf die Zahlweise des neuen Vertrags umgerechnet.
+ * Ist der neue Beitrag nicht höher, ist der Mehrbeitrag 0 (nie negativ).
+ */
+export function calcWithReplacement(
+  method: CalcMethod,
+  o: Parameters<typeof calcCommission>[1],
+  previous: PreviousContract | null,
+) {
+  const full = calcCommission(method, o);
+  if (!previous || !isReplaceable(method)) return { ...full, extraNetYearly: null, extraGrossYearly: null };
+
+  const prevFactor = paymentsPerYear(previous.paymentMethod);
+  const toNewPeriod = (v: number) => (o.factor > 0 ? (v * prevFactor) / o.factor : 0);
+  const extraNet = Math.max(o.net - toNewPeriod(previous.net || 0), 0);
+  const extraGross = Math.max(o.gross - toNewPeriod(previous.gross || 0), 0);
+  const extra = calcCommission(method, { ...o, net: extraNet, gross: extraGross });
+  const courtage = method === 'courtage_rate';
+
+  return {
+    valuation: courtage ? full.valuation : extra.valuation,
+    commission: courtage ? full.commission : extra.commission,
+    lifeValues: extra.lifeValues,
+    extraNetYearly: extraNet * o.factor,
+    extraGrossYearly: extraGross * o.factor,
+  };
+}
