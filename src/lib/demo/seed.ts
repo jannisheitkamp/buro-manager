@@ -211,7 +211,7 @@ export function createSeed(): DemoDb {
     { user_id: MIA, status: 'vacation', message: 'bis Ende der Woche' },
     { user_id: JONAS, status: 'meeting', message: 'Kundentermin bis 11 Uhr' },
     { user_id: LENA, status: 'remote', message: null },
-    { user_id: TOM, status: 'office', message: null },
+    { user_id: TOM, status: 'driving', message: 'auf dem Weg zum Kunden' },
     { user_id: SARA, status: 'break', message: 'zurück um 13 Uhr' },
   ].map((x, i) => ({ id: crypto.randomUUID(), ...x, updated_at: new Date(Date.now() - (i + 1) * 23 * 60000).toISOString() }));
 
