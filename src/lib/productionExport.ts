@@ -26,6 +26,10 @@ export type ExportEntry = {
   commission_rate?: number | null;
   commission_amount: number | null;
   manager?: { full_name?: string | null } | null;
+  is_replacement?: boolean | null;
+  previous_policy_number?: string | null;
+  previous_net_premium?: number | null;
+  previous_gross_premium?: number | null;
 };
 
 export type ReportPerson = { id: string; full_name: string; monthly_goal?: number | null; is_approved?: boolean };
@@ -45,7 +49,7 @@ const dmy = (d: string | null | undefined, f = 'dd.MM.yyyy') => (d ? format(new 
 export function exportProductionCsv(entries: ExportEntry[]) {
   downloadCsv(
     `Produktion_Export_Personal_${format(new Date(), 'yyyy-MM-dd')}.csv`,
-    ['Status', 'Einreichung', 'Policierung', 'Nachname', 'Vorname', 'Schein-Nr', 'Sparte', 'Tarif', 'Zahlweise', 'Beitrag (Brutto)', 'Beitrag (Netto)', 'Bewertungssumme', 'Faktor (LW)', 'Lebenswerte', 'Satz', 'Provision', 'Betreuer'],
+    ['Status', 'Einreichung', 'Policierung', 'Nachname', 'Vorname', 'Schein-Nr', 'Sparte', 'Tarif', 'Zahlweise', 'Beitrag (Brutto)', 'Beitrag (Netto)', 'Bewertungssumme', 'Faktor (LW)', 'Lebenswerte', 'Satz', 'Provision', 'Betreuer', 'Ersatzantrag', 'Vorvertrag-Nr', 'Vorbeitrag (Brutto)', 'Vorbeitrag (Netto)'],
     entries.map((e) => [
       STATUS_LABEL[e.status] || e.status,
       dmy(e.submission_date),
@@ -64,6 +68,10 @@ export function exportProductionCsv(entries: ExportEntry[]) {
       csvNum(e.commission_rate),
       csvNum(e.commission_amount),
       csvText(e.manager?.full_name),
+      e.is_replacement ? 'Ja' : '',
+      e.is_replacement ? csvText(e.previous_policy_number) : '',
+      e.is_replacement ? csvNum(e.previous_gross_premium) : '',
+      e.is_replacement ? csvNum(e.previous_net_premium) : '',
     ]),
   );
 }
