@@ -51,7 +51,7 @@ serve(async (req) => {
     const user = profiles[0]
 
     // 2. Validate Status
-    const validStatuses = ['office', 'remote', 'break', 'meeting', 'vacation', 'sick', 'off', 'seminar']
+    const validStatuses = ['office', 'remote', 'break', 'meeting', 'driving', 'school', 'vacation', 'sick', 'off', 'seminar']
     if (!validStatuses.includes(status)) {
         return new Response(
             JSON.stringify({ error: `Invalid status. Allowed: ${validStatuses.join(', ')}` }),
