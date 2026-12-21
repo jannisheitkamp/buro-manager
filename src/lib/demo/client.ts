@@ -378,6 +378,10 @@ export const createDemoClient = (): any => {
       }
       return Promise.resolve({ data: null, error: null });
     }
+    if (fn === 'team_production') {
+      const data = table('production_entries').map((e) => ({ user_id: e.user_id, status: e.status, submission_date: e.submission_date, commission_amount: e.commission_amount, life_values: e.life_values }));
+      return Promise.resolve({ data, error: null });
+    }
     if (fn === 'product_usage') {
       const data = table('insurance_products').map((p) => ({
         name: p.name,

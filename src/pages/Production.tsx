@@ -271,11 +271,13 @@ export const Production = () => {
   // Von Hand gesetzter Faktor (null = automatisch nach Sparte). Bleibt beim Bearbeiten erhalten.
   const [manualLvFactor, setManualLvFactor] = useState<number | null>(null);
 
-  const [profiles, setProfiles] = useState<{id: string; full_name: string; agency_number?: string; monthly_goal?: number | null; yearly_goal?: number | null; is_approved?: boolean}[]>([]); // For "Managed By" dropdown
+  // Rangliste: Kennzahlen aller Berater ohne Kundendaten (die Verträge selbst sind nur für die eigene Person lesbar)
+  const [teamRows, setTeamRows] = useState<{ user_id: string; status: string; submission_date: string; commission_amount: number | null; life_values: number | null }[]>([]);
+  const [profiles, setProfiles] = useState<{id: string; full_name: string; avatar_url?: string | null; agency_number?: string; monthly_goal?: number | null; yearly_goal?: number | null; is_approved?: boolean}[]>([]); // For "Managed By" dropdown
 
   useEffect(() => {
       const loadProfiles = async () => {
-          const { data } = await supabase.from('profiles').select('id, full_name, agency_number, monthly_goal, yearly_goal, is_approved');
+          const { data } = await supabase.from('profiles').select('id, full_name, avatar_url, agency_number, monthly_goal, yearly_goal, is_approved');
           if (data) setProfiles(data);
       };
       loadProfiles();
@@ -318,6 +320,18 @@ export const Production = () => {
 
   }, [netPremium, grossPremium, duration, paymentMethod, subCategory, userRates, manualLvFactor, startDate, contractSum, products, isReplacement, prevNet, prevGross, prevPaymentMethod]); 
   
+  useEffect(() => {
+      if (viewMode !== 'leaderboard') return;
+      supabase.rpc('team_production').then(({ data, error }) => {
+          if (error) toast.error('Rangliste konnte nicht geladen werden.');
+          else setTeamRows(data || []);
+      });
+  }, [viewMode, entries]);
+  const leaderboardRows = useMemo(() => teamRows.map(r => {
+      const p = profiles.find(x => x.id === r.user_id);
+      return { ...r, profiles: { full_name: p?.full_name, avatar_url: p?.avatar_url } };
+  }), [teamRows, profiles]);
+
   const formMethod = productByName(subCategory)?.calc_method || 'courtage_rate';
   // Verträge der Person, für die erfasst wird (beim Bearbeiten: die Besitzerin des Vertrags).
   // Kundennamen anderer Berater dürfen im Formular nie auftauchen.
@@ -854,7 +868,7 @@ export const Production = () => {
         {viewMode === 'rates' ? (
             <CommissionRates myRates={myRates} onSaved={(name, value) => setMyRates((m) => { const n = { ...m }; if (value === null) delete n[name]; else n[name] = value; return n; })} />
         ) : viewMode === 'leaderboard' ? (
-            <Leaderboard entries={entries} profiles={profiles} snapshots={lvSnapshots} year={thisYear} userId={user?.id} />
+            <Leaderboard entries={leaderboardRows} profiles={profiles} snapshots={lvSnapshots} year={thisYear} userId={user?.id} />
         ) : (
             <>
                 <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
