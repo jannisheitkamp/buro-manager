@@ -33,7 +33,7 @@ export const areaOf = (id: string | null | undefined) => AREAS.find((a) => a.id 
 export const areaLabel = (id: string | null | undefined) => areaOf(id).label;
 
 export const METHODS: { id: CalcMethod; label: string; unit: string; hint: string }[] = [
-  { id: 'promille_sum', label: 'Promille der Beitragssumme', unit: '‰', hint: 'Jahresbeitrag brutto × Laufzeit (max. 35 Jahre, Biometrie 45 Jahre) × Satz ‰' },
+  { id: 'promille_sum', label: 'Promille der Beitragssumme', unit: '‰', hint: 'Jahresbeitrag brutto × Laufzeit (höchstens der Bewertungszeitraum, z. B. 35 oder 45 Jahre) × Satz ‰' },
   { id: 'monthly_multiple', label: 'Monatsbeiträge', unit: 'MB', hint: 'Monatsbeitrag brutto × Anzahl Monatsbeiträge' },
   { id: 'percent_yearly', label: 'Prozent vom Jahresbeitrag', unit: '%', hint: 'Einmal: Jahresbeitrag brutto × Satz %' },
   { id: 'courtage_rate', label: 'Laufende Courtage', unit: '%', hint: 'Je Rate: Nettobeitrag × Satz %, Auszahlung zum 31.12.' },
@@ -51,6 +51,8 @@ export type Product = {
   default_rate: number;
   gap_group: string | null;
   aliases: string | null;
+  /** Bewertungszeitraum in Jahren (nur Promille der Beitragssumme); leer = 35, Biometrie 45 */
+  max_years?: number | null;
   active: boolean;
   created_by: string | null;
 };
@@ -86,7 +88,7 @@ export const isCourtageProduct = (name: string | null | undefined) => productByN
 export async function loadProducts() {
   const { data } = await supabase.from('insurance_products').select('*').order('name');
   if (data?.length) {
-    cache = (data as Product[]).map((p) => ({ ...p, lv_factor: Number(p.lv_factor), default_rate: Number(p.default_rate) }));
+    cache = (data as Product[]).map((p) => ({ ...p, lv_factor: Number(p.lv_factor), default_rate: Number(p.default_rate), max_years: p.max_years == null ? null : Number(p.max_years) }));
     listeners.forEach((l) => l(cache));
   }
   return cache;
@@ -130,8 +132,10 @@ export const BIOMETRIC = [
   'Grundfähigkeitsversicherung', 'Existenzschutzversicherung', 'Schwere-Krankheiten-Versicherung',
   'Risikolebensversicherung', 'Pflegerentenversicherung', 'Sterbegeldversicherung', 'Kindervorsorge / Ausbildungsversicherung',
 ];
-/** Höchste Laufzeit für die Provision: Biometrie 45 Jahre, alles andere 35 Jahre */
-export const maxYearsFor = (subCategory: string | null | undefined) => (subCategory && BIOMETRIC.includes(subCategory) ? 45 : 35);
+/** Standard-Bewertungszeitraum: Biometrie 45 Jahre, alles andere 35 Jahre */
+export const defaultMaxYears = (subCategory: string | null | undefined) => (subCategory && BIOMETRIC.includes(subCategory) ? 45 : 35);
+/** Bewertungszeitraum für die Provision: aus den Provisionssätzen, sonst Standard */
+export const maxYearsFor = (subCategory: string | null | undefined) => productByName(subCategory)?.max_years || defaultMaxYears(subCategory);
 
 /** Provision und Lebenswerte eines Vertrags nach Rechenart */
 export function calcCommission(
