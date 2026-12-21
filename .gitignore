@@ -39,3 +39,4 @@ playwright-report/
 .agents/
 .trae/
 skills-lock.json
+local-fixtures/
