@@ -3,7 +3,7 @@ import { Eye, EyeOff, GitMerge, Pencil, Plus, Search } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
-import { AREAS, METHODS, areaOf, matchesProduct, methodOf, useProducts, type CalcMethod, type Product } from '@/lib/products';
+import { AREAS, METHODS, areaOf, defaultMaxYears, matchesProduct, maxYearsFor, methodOf, useProducts, type CalcMethod, type Product } from '@/lib/products';
 import { GAP_GROUP_LABELS } from '@/lib/gaps';
 import { Modal } from '@/components/Modal';
 import { Button, Field } from '@/components/ui';
@@ -18,7 +18,7 @@ type Props = {
   onSaved: (name: string, value: number | null) => void;
 };
 
-type EditState = { product: Product | null; name: string; area: string; calc_method: CalcMethod; default_rate: string; lv_factor: string; gap_group: string; aliases: string; active: boolean };
+type EditState = { product: Product | null; name: string; area: string; calc_method: CalcMethod; default_rate: string; lv_factor: string; max_years: string; gap_group: string; aliases: string; active: boolean };
 
 /** Alle Produkte mit Team-Standard und eigenem Satz; Admins pflegen den Katalog */
 export const CommissionRates = ({ myRates, onSaved }: Props) => {
@@ -117,6 +117,7 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
       calc_method: p?.calc_method || areaOf(area !== 'all' ? area : 'other').method,
       default_rate: p ? String(p.default_rate).replace('.', ',') : '',
       lv_factor: p ? String(p.lv_factor).replace('.', ',') : String(areaOf(area !== 'all' ? area : 'other').lv).replace('.', ','),
+      max_years: String(p ? maxYearsFor(p.name) : 35),
       gap_group: p?.gap_group || '',
       aliases: p?.aliases || '',
       active: p?.active ?? true,
@@ -127,7 +128,9 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
     const rate = parse(edit.default_rate) ?? 0;
     const lv = parse(edit.lv_factor) ?? 0;
     if ([rate, lv].some((n) => Number.isNaN(n) || n < 0)) return toast.error('Satz und Faktor bitte als Zahl eintragen.');
-    const payload = { name: edit.name.trim(), area: edit.area, calc_method: edit.calc_method, default_rate: rate, lv_factor: lv, gap_group: edit.gap_group || null, aliases: edit.aliases.trim() || null, active: edit.active };
+    const years = edit.calc_method === 'promille_sum' ? parse(edit.max_years) : null;
+    if (years !== null && (!Number.isInteger(years) || years < 1 || years > 99)) return toast.error('Bewertungszeitraum bitte in ganzen Jahren (1–99) eintragen.');
+    const payload = { name: edit.name.trim(), area: edit.area, calc_method: edit.calc_method, default_rate: rate, lv_factor: lv, ...(isAdmin ? { max_years: years } : {}), gap_group: edit.gap_group || null, aliases: edit.aliases.trim() || null, active: edit.active };
     setSaving(true);
     const { error } = edit.product
       ? await supabase.from('insurance_products').update(payload).eq('id', edit.product.id)
@@ -204,7 +207,10 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
                         {usage && <span className="ml-2 text-2xs text-gray-400">{usage[p.name] ? `${usage[p.name]}× genutzt` : 'ungenutzt'}</span>}
                         <span className="block text-2xs text-gray-400 md:hidden">{m.label}</span>
                       </td>
-                      <td className="hidden text-xs text-gray-500 md:table-cell" title={m.hint}>{m.label}</td>
+                      <td className="hidden text-xs text-gray-500 md:table-cell" title={m.hint}>
+                        {m.label}
+                        {p.calc_method === 'promille_sum' && <span className="tabular ml-1 text-gray-400">· max. {maxYearsFor(p.name)} J.</span>}
+                      </td>
                       <td className="tabular text-right text-gray-600 dark:text-gray-300">{nf.format(p.default_rate)} {m.unit}</td>
                       <td className="text-right">
                         <div className="relative ml-auto w-28">
@@ -271,6 +277,11 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
               {isAdmin && (
                 <Field label={`Team-Standard (${methodOf(edit.calc_method).unit})`} htmlFor="pe-rate">
                   <input id="pe-rate" inputMode="decimal" value={edit.default_rate} onChange={(e) => setEdit({ ...edit, default_rate: e.target.value })} className="input tabular" />
+                </Field>
+              )}
+              {isAdmin && edit.calc_method === 'promille_sum' && (
+                <Field label="Bewertungszeitraum (Jahre)" htmlFor="pe-years" hint={`Höchstens so viele Jahre Laufzeit zählen für Provision und Lebenswerte. Standard: ${defaultMaxYears(edit.name.trim())}`}>
+                  <input id="pe-years" inputMode="numeric" value={edit.max_years} onChange={(e) => setEdit({ ...edit, max_years: e.target.value })} className="input tabular" />
                 </Field>
               )}
               {isAdmin && (
