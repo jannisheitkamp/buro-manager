@@ -217,3 +217,23 @@ export function calcWithReplacement(
     extraGrossYearly: extraGross * o.factor,
   };
 }
+
+/** Gespeicherter Vertrag (Ausschnitt) für die Neuberechnung nach geändertem Bewertungszeitraum */
+export type PromilleEntry = {
+  payment_method: string | null; gross_premium: number | null; duration: number | null;
+  commission_rate: number | null; life_value_factor: number | null;
+  is_replacement?: boolean | null; previous_gross_premium?: number | null; previous_payment_method?: string | null;
+};
+
+/**
+ * Werte eines Promille-Vertrags mit neuem Bewertungszeitraum (wie die DB-Funktion recalc_promille_entries).
+ * Satz und LW-Faktor des Vertrags bleiben, Ersatzanträge zählen nur den Mehrbeitrag. null = nicht berechenbar.
+ */
+export function recalcPromille(e: PromilleEntry, maxYears: number) {
+  if (e.duration == null || e.gross_premium == null) return null;
+  const r = calcWithReplacement('promille_sum', {
+    rate: Number(e.commission_rate || 0), net: 0, gross: Number(e.gross_premium), factor: paymentsPerYear(e.payment_method),
+    duration: Number(e.duration), installments: 0, contractSum: 0, lvFactor: Number(e.life_value_factor || 0), maxYears,
+  }, e.is_replacement ? { net: 0, gross: Number(e.previous_gross_premium || 0), paymentMethod: e.previous_payment_method || 'monthly' } : null);
+  return { valuation_sum: r.valuation, commission_amount: r.commission, life_values: r.lifeValues };
+}

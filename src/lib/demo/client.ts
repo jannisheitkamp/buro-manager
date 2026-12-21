@@ -5,6 +5,7 @@
 // beim Neuladen beginnt die Demo wieder von vorn.
 
 import { createSeed, DEMO_USER_ID, type DemoDb } from './seed';
+import { recalcPromille, type PromilleEntry } from '@/lib/products';
 
 type Row = Record<string, any>;
 type Result = { data: any; error: any; count?: number | null; status?: number };
@@ -251,6 +252,13 @@ class Query implements PromiseLike<Result> {
         if (t === 'production_entries' && (before.name !== r.customer_name || before.first !== r.customer_firstname)) {
           r.customer_id = null;
           linkCustomer(r);
+        }
+        if (t === 'insurance_products' && this.payload?.max_years && r.calc_method === 'promille_sum') {
+          // Wie der DB-Trigger: erfasste Verträge mit neuem Bewertungszeitraum neu berechnen
+          table('production_entries').filter((e) => e.sub_category === r.name).forEach((e) => {
+            const v = recalcPromille(e as PromilleEntry, Number(r.max_years));
+            if (v) Object.assign(e, v);
+          });
         }
         if (t === 'customers') {
           table('production_entries').filter((e) => e.customer_id === r.id).forEach((e) => { e.customer_name = r.last_name; e.customer_firstname = r.first_name; });
