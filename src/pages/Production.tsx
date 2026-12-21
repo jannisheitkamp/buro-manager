@@ -319,12 +319,16 @@ export const Production = () => {
   }, [netPremium, grossPremium, duration, paymentMethod, subCategory, userRates, manualLvFactor, startDate, contractSum, products, isReplacement, prevNet, prevGross, prevPaymentMethod]); 
   
   const formMethod = productByName(subCategory)?.calc_method || 'courtage_rate';
+  // Verträge der Person, für die erfasst wird (beim Bearbeiten: die Besitzerin des Vertrags).
+  // Kundennamen anderer Berater dürfen im Formular nie auftauchen.
+  const formOwnerId = (editingId && entries.find(e => e.id === editingId)?.user_id) || user?.id;
+  const ownEntries = useMemo(() => entries.filter(e => e.user_id === formOwnerId), [entries, formOwnerId]);
   // Vorvertrag im Antragsbuch (nur Anzeige, wird nicht verändert)
   const previousEntry = useMemo(() => {
       const nr = prevPolicyNumber.trim().toLowerCase();
       if (!isReplacement || !nr) return null;
-      return entries.find(e => e.id !== editingId && String(e.policy_number || '').trim().toLowerCase() === nr) || null;
-  }, [entries, isReplacement, prevPolicyNumber, editingId]);
+      return ownEntries.find(e => e.id !== editingId && String(e.policy_number || '').trim().toLowerCase() === nr) || null;
+  }, [ownEntries, isReplacement, prevPolicyNumber, editingId]);
   // Meistgenutzte eigene Produkte als Favoriten in der Auswahl
   const favoriteProducts = useMemo(() => {
       const counts = new Map<string, number>();
@@ -544,10 +548,10 @@ export const Production = () => {
       setIsModalOpen(true);
   };
 
-  // Vorschläge für den Kundennamen: alle bekannten Kunden aus den Verträgen
+  // Vorschläge für den Kundennamen: nur Kunden aus den eigenen Verträgen (Datenschutz)
   const customerOptions = useMemo(() => {
       const map = new Map<string, { label: string; last: string; first: string }>();
-      entries.forEach((e: { customer_name?: string | null; customer_firstname?: string | null }) => {
+      ownEntries.forEach((e: { customer_name?: string | null; customer_firstname?: string | null }) => {
           const last = (e.customer_name || '').trim();
           if (!last) return;
           const first = (e.customer_firstname || '').trim();
@@ -555,7 +559,7 @@ export const Production = () => {
           if (!map.has(label.toLowerCase())) map.set(label.toLowerCase(), { label, last, first });
       });
       return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, 'de'));
-  }, [entries]);
+  }, [ownEntries]);
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
