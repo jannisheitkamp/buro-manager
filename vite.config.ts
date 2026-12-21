@@ -46,7 +46,7 @@ export default defineConfig({
         // Push-Nachrichten und Android-Teilen-Menü (siehe public/push-handler.js, public/share-target.js)
         importScripts: ['push-handler.js', 'share-target.js'],
         // Edge-Functions und Kalender-Abo nie aus dem Cache bedienen
-        navigateFallbackDenylist: [/^\/functions\//],
+        navigateFallbackDenylist: [/^\/functions\//, /^\/fahrt\.html/],
       },
       manifest: {
         name: 'Büro Manager',
