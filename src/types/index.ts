@@ -182,8 +182,58 @@ export type ProductionEntry = {
   cancelled_at?: string | null;
   cancel_reason?: string | null;
   cancel_note?: string | null;
+  /** Ablaufdatum (Plausibilität der Laufzeit bei Leben/BU) */
+  end_date?: string | null;
+  /** 'statement' = Betrag aus der Vermittlerabrechnung übernommen, wird bei Neuberechnung nicht überschrieben */
+  amount_source?: 'calculated' | 'statement' | null;
   notes: string | null;
   created_at: string;
   profiles?: Profile; // The closer (user_id)
   manager?: Profile; // The manager (managed_by)
+};
+
+/** Importierte Vermittlerabrechnung (ein PDF); Kontoauszüge als JSON */
+export type CommissionStatement = {
+  id: string;
+  user_id: string;
+  agent_number: string;
+  statement_date: string;
+  ma_id: string | null;
+  extracts: import('@/lib/statementParser').Extract[];
+  checks: import('@/lib/statementParser').Check[];
+  created_at: string;
+};
+
+/** Detailposten einer Vermittlerabrechnung (eine Buchung, Rate oder Korrektur je Vertrag) */
+export type CommissionItem = {
+  id: string;
+  statement_id: string;
+  user_id: string;
+  booking_no: string;
+  booking_month: string | null;
+  company_code: string | null;
+  policy_raw: string;
+  policy_norm: string;
+  customer_raw: string | null;
+  line: string | null;
+  kind: 'abschluss' | 'courtage' | 'bestandspflege' | 'korrektur';
+  trigger: string | null;
+  return_reason: string | null;
+  payment_method: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  application_date: string | null;
+  due_date: string | null;
+  period_from: string | null;
+  period_to: string | null;
+  plate: string | null;
+  duration_years: number | null;
+  yearly_premium: number | null;
+  courtage_base: number | null;
+  courtage_rate: number | null;
+  amount_paid: number;
+  amount_reserve: number;
+  tariffs: import('@/lib/statementParser').Tariff[];
+  entry_id: string | null;
+  status: 'open' | 'ignored' | 'stock';
 };

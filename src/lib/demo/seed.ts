@@ -522,6 +522,9 @@ export function createSeed(): DemoDb {
     production_entries: production,
     user_commission_settings: commission_settings,
     courtage_payouts,
+    // Vermittlerabrechnungen: im Demo-Modus leer, Import funktioniert trotzdem
+    commission_statements: [],
+    commission_items: [],
     contract_followups: [],
     production_lv_snapshots: [],
     user_status,
