@@ -137,7 +137,8 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
       : await supabase.from('insurance_products').insert({ ...payload, active: true, created_by: user.id });
     setSaving(false);
     if (error) return toast.error(error.code === '23505' ? 'Dieses Produkt gibt es schon.' : 'Produkt konnte nicht gespeichert werden.');
-    toast.success(edit.product ? 'Produkt gespeichert' : 'Produkt angelegt, für alle sichtbar');
+    const yearsChanged = !!edit.product && edit.calc_method === 'promille_sum' && years !== null && years !== maxYearsFor(edit.product.name);
+    toast.success(edit.product ? (yearsChanged ? `Gespeichert – alle Verträge mit ${payload.name} auf ${years} Jahre neu berechnet` : 'Produkt gespeichert') : 'Produkt angelegt, für alle sichtbar');
     setEdit(null);
     reload();
   };
@@ -280,7 +281,7 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
                 </Field>
               )}
               {isAdmin && edit.calc_method === 'promille_sum' && (
-                <Field label="Bewertungszeitraum (Jahre)" htmlFor="pe-years" hint={`Höchstens so viele Jahre Laufzeit zählen für Provision und Lebenswerte. Standard: ${defaultMaxYears(edit.name.trim())}`}>
+                <Field label="Bewertungszeitraum (Jahre)" htmlFor="pe-years" hint={`Höchstens so viele Jahre Laufzeit zählen für Provision und Lebenswerte. Eine Änderung rechnet alle erfassten Verträge des Produkts neu. Standard: ${defaultMaxYears(edit.name.trim())}`}>
                   <input id="pe-years" inputMode="numeric" value={edit.max_years} onChange={(e) => setEdit({ ...edit, max_years: e.target.value })} className="input tabular" />
                 </Field>
               )}
