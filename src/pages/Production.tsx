@@ -21,7 +21,7 @@ import { StatementReconciliation, type EntryPrefill } from '@/components/Product
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
 import { CANCEL_REASONS, countsAsActive, isNumberChange, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
-import { reserveRateOf, reserveSplit } from '@/lib/reserve';
+import { netOfReserve, reserveByEntry, reserveRateOf, reserveSplit } from '@/lib/reserve';
 import { insuranceTaxRate, netFromGross, plausibilityWarnings } from '@/lib/plausibility';
 import { AREAS, areaLabel, calcWithReplacement, isReplaceable, maxYearsFor, methodOf, productByName, useProducts } from '@/lib/products';
 import { ProductPicker } from '@/components/ProductPicker';
@@ -767,17 +767,24 @@ export const Production = () => {
       .sort((a, b) => String(b.submission_date).localeCompare(String(a.submission_date)) || String(b.created_at).localeCompare(String(a.created_at)));
 
   // Vertragsliste nach Einreichungsmonat gruppiert
-  const entryGroups = filteredEntries.reduce<{ key: string; label: string; count: number; commission: number; lifeValues: number; entries: typeof filteredEntries }[]>((groups, e) => {
+  // Stornoreserve je Vertrag (gleiche Rechnung wie reserveSplit): angezeigt wird die Provision nach Abzug
+  const entryReserve = reserveByEntry(filteredEntries, statementItems);
+  const shownCommissionOf = (e: (typeof filteredEntries)[number]) => netOfReserve(e, entryReserve.get(e.id));
+  const reserveOf = (e: (typeof filteredEntries)[number]) => entryReserve.get(e.id)?.reserve ?? 0;
+
+  const entryGroups = filteredEntries.reduce<{ key: string; label: string; count: number; commission: number; reserve: number; lifeValues: number; entries: typeof filteredEntries }[]>((groups, e) => {
       const key = String(e.submission_date || '').slice(0, 7);
       let g = groups[groups.length - 1];
       if (!g || g.key !== key) {
-          g = { key, label: key ? format(new Date(`${key}-01T00:00:00`), 'MMMM yyyy', { locale: de }) : 'Ohne Datum', count: 0, commission: 0, lifeValues: 0, entries: [] };
+          g = { key, label: key ? format(new Date(`${key}-01T00:00:00`), 'MMMM yyyy', { locale: de }) : 'Ohne Datum', count: 0, commission: 0, reserve: 0, lifeValues: 0, entries: [] };
           groups.push(g);
       }
       g.entries.push(e);
       g.count++;
       if (countsAsActive(e)) {
-          g.commission += Number(e.commission_amount || 0);
+          // centgenau: Monatssumme = Summe der angezeigten Zeilen
+          g.commission = Math.round(g.commission * 100 + shownCommissionOf(e) * 100) / 100;
+          g.reserve = Math.round(g.reserve * 100 + reserveOf(e) * 100) / 100;
           g.lifeValues += Number(e.life_values || 0);
       }
       return groups;
@@ -1033,7 +1040,7 @@ export const Production = () => {
                 <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
                     <ProductionHero
                         periodLabel={selectedYear === 'all' ? 'gesamt' : String(selectedYear)}
-                        totalCommission={totalCommission}
+                        totalCommission={commissionSplit.paid}
                         totalLifeValues={shownLifeValues}
                         lifeValuesGoal={lifeValuesGoal}
                         goalExpected={goalExpected}
@@ -1127,7 +1134,10 @@ export const Production = () => {
                                                 </th>
                                                 <th className="sticky top-14 z-10 border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900"><span className="sr-only">Beitrag</span></th>
                                                 <th className="tabular sticky top-14 z-10 border-b border-gray-200 bg-gray-50 px-4 text-right text-xs font-medium text-brand-700 dark:border-gray-700 dark:bg-gray-900 dark:text-brand-300">{nf0.format(group.lifeValues)} LW</th>
-                                                <th className="tabular sticky top-14 z-10 border-b border-gray-200 bg-gray-50 px-4 text-right font-display text-base font-semibold text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-white">{formatCurrency(group.commission)}</th>
+                                                <th className="tabular sticky top-14 z-10 border-b border-gray-200 bg-gray-50 px-4 text-right font-display text-base font-semibold text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                                                    {formatCurrency(group.commission)}
+                                                    {group.reserve !== 0 && <span className="block font-sans text-2xs font-normal text-gray-500">{formatCurrency(group.reserve)} in Stornoreserve</span>}
+                                                </th>
                                                 <th className="sticky top-14 z-10 border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900"><span className="sr-only">Aktionen</span></th>
                                             </tr>
                                             {group.entries.map(entry => {
@@ -1189,7 +1199,8 @@ export const Production = () => {
                                                         </td>
                                                         <td className="tabular text-right font-medium text-brand-700 dark:text-brand-300">{nf0.format(entry.life_values || 0)}</td>
                                                         <td className="text-right">
-                                                            <span className={cn('tabular block font-display text-lg font-semibold leading-tight text-gray-900 dark:text-white', cancelled && 'line-through decoration-gray-400')}>{formatCurrency(entry.commission_amount || 0)}</span>
+                                                            <span className={cn('tabular block font-display text-lg font-semibold leading-tight text-gray-900 dark:text-white', cancelled && 'line-through decoration-gray-400')}>{formatCurrency(cancelled ? entry.commission_amount || 0 : shownCommissionOf(entry))}</span>
+                                                            {!cancelled && reserveOf(entry) !== 0 && <span className="tabular block text-2xs text-gray-500" title={entryReserve.get(entry.id)?.estimated ? 'Geschätzt, noch keine Abrechnung' : 'Laut Vermittlerabrechnung'}>{formatCurrency(reserveOf(entry))} in Stornoreserve</span>}
                                                             {courtage ? (
                                                                 courtageOpenIds.has(entry.id) ? (
                                                                     <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-2xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
@@ -1225,7 +1236,10 @@ export const Production = () => {
                                     <div key={group.key}>
                                         <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex items-baseline justify-between border-b border-gray-200 bg-gray-50 px-4 py-2.5 dark:border-gray-700 dark:bg-gray-900">
                                             <span className="font-display text-base font-semibold text-gray-900 dark:text-white">{group.label}</span>
-                                            <span className="tabular font-display text-base font-semibold text-gray-900 dark:text-white">{formatCurrency(group.commission)}</span>
+                                            <span className="tabular text-right font-display text-base font-semibold text-gray-900 dark:text-white">
+                                                {formatCurrency(group.commission)}
+                                                {group.reserve !== 0 && <span className="block font-sans text-2xs font-normal text-gray-500">{formatCurrency(group.reserve)} in Stornoreserve</span>}
+                                            </span>
                                         </div>
                                         <ul className="divide-y divide-gray-100 dark:divide-gray-700/70">
                                             {group.entries.map(entry => {
@@ -1249,7 +1263,8 @@ export const Production = () => {
                                                                 </span>
                                                             </span>
                                                             <span className="text-right">
-                                                                <span className={cn('tabular block font-display text-base font-semibold text-gray-900 dark:text-white', cancelled && 'line-through')}>{formatCurrency(entry.commission_amount || 0)}</span>
+                                                                <span className={cn('tabular block font-display text-base font-semibold text-gray-900 dark:text-white', cancelled && 'line-through')}>{formatCurrency(cancelled ? entry.commission_amount || 0 : shownCommissionOf(entry))}</span>
+                                                                {!cancelled && reserveOf(entry) !== 0 && <span className="tabular block text-2xs text-gray-500">{formatCurrency(reserveOf(entry))} in Stornoreserve</span>}
                                                                 <span className="tabular block text-xs font-medium text-brand-700 dark:text-brand-300">{nf0.format(entry.life_values || 0)} LW</span>
                                                             </span>
                                                         </button>

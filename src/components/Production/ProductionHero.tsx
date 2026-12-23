@@ -52,7 +52,7 @@ export const ProductionHero = ({
           </p>
           {split && split.reserve !== 0 && (
             <p className="tabular mt-3 text-sm text-gray-500 dark:text-gray-400" title={split.estimated ? 'Ohne importierte Abrechnung geschätzt: 10 % bei Leben/BU' : 'Laut Vermittlerabrechnung'}>
-              davon ausgezahlt {eur.format(split.paid)} €, Stornoreserve {eur.format(split.reserve)} €{split.estimated && <span className="text-gray-400"> (teils geschätzt)</span>}
+              {eur.format(split.reserve)} € in Stornoreserve{split.estimated && <span className="text-gray-400"> (teils geschätzt)</span>}
             </p>
           )}
           <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
