@@ -268,6 +268,9 @@ export const Production = () => {
   const [netPremium, setNetPremium] = useState<number | ''>(''); // e.g. 50.00
   const [grossPremium, setGrossPremium] = useState<number | ''>('');
   const [endDate, setEndDate] = useState(''); // Ablaufdatum (Plausibilität der Laufzeit)
+  // Beim Bearbeiten: gespeicherter Betrag und Herkunft. Ein Betrag aus der Abrechnung bleibt, außer man wählt ausdrücklich den berechneten
+  const [editingOriginal, setEditingOriginal] = useState<{ amount: number; source: string } | null>(null);
+  const [keepStatementAmount, setKeepStatementAmount] = useState(true);
   
   // Commission Logic
   const [commissionRate, setCommissionRate] = useState<number | ''>(''); // e.g. 8.0 (Promille) or 7.5 (Percent)
@@ -434,6 +437,7 @@ export const Production = () => {
     if (!user) return;
     setSubmitting(true);
 
+    const keepsStatementAmount = !!editingId && editingOriginal?.source === 'statement' && keepStatementAmount;
     try {
         const basePayload = {
             managed_by: managedBy || closedBy || user.id, // Can be another user
@@ -453,7 +457,8 @@ export const Production = () => {
             gross_premium: Number(grossPremium),
             commission_rate: Number(commissionRate),
             valuation_sum: valuationSum,
-            commission_amount: commissionAmount,
+            commission_amount: keepsStatementAmount ? editingOriginal!.amount : commissionAmount,
+            amount_source: keepsStatementAmount ? 'statement' : 'calculated',
             liability_rate: 0, // ungenutzt: die Stornoreserve (ca. 10 % bei Leben) kommt aus der Vermittlerabrechnung bzw. als Schätzung (lib/reserve.ts)
             status,
             cancelled_at: status === 'cancelled' ? (cancelledAt || format(new Date(), 'yyyy-MM-dd')) : null,
@@ -519,6 +524,8 @@ export const Production = () => {
 
   const resetForm = () => {
       setEditingId(null);
+      setEditingOriginal(null);
+      setKeepStatementAmount(true);
       setCustomerName('');
       setCustomerFirstname('');
       setPolicyNumber('');
@@ -568,6 +575,8 @@ export const Production = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleEdit = (entry: any) => {
       setEditingId(entry.id);
+      setEditingOriginal({ amount: Number(entry.commission_amount || 0), source: entry.amount_source || 'calculated' });
+      setKeepStatementAmount(true);
       setSubmissionDate(entry.submission_date);
       setPolicyNumber(entry.policy_number || '');
       setCustomerName(entry.customer_name || '');
@@ -918,7 +927,7 @@ export const Production = () => {
         />
 
         {viewMode === 'rates' ? (
-            <CommissionRates myRates={myRates} onSaved={(name, value) => setMyRates((m) => { const n = { ...m }; if (value === null) delete n[name]; else n[name] = value; return n; })} />
+            <CommissionRates myRates={myRates} onEntriesChanged={fetchEntries} onSaved={(name, value) => setMyRates((m) => { const n = { ...m }; if (value === null) delete n[name]; else n[name] = value; return n; })} />
         ) : viewMode === 'reconcile' && user ? (
             <StatementReconciliation
                 year={selectedYear === 'all' ? thisYear : selectedYear}
@@ -1238,7 +1247,7 @@ export const Production = () => {
                 <form id="production-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-5">
                     {/* Linke Seite: Eingaben */}
                     <div className="space-y-6 lg:col-span-3">
-                        <Field label="Versicherung / Produkt" htmlFor="pf-product" hint={`${categoryLabel(category)} · ${methodOf(formMethod).label}`}>
+                        <Field label="Versicherung / Produkt" htmlFor="pf-product" hint={`${categoryLabel(category)} · ${methodOf(formMethod).label} · ${myRates[subCategory] !== undefined ? 'Dein Satz' : 'Satz (Team-Standard)'}: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(Number(commissionRate) || 0)} ${methodOf(formMethod).unit}`}>
                             <ProductPicker id="pf-product" value={subCategory} favorites={favoriteProducts} onChange={(p) => { setSubCategory(p.name); setCategory(p.area); setManualLvFactor(null); }} />
                         </Field>
 
@@ -1440,6 +1449,19 @@ export const Production = () => {
                             <div>
                                 <p className="text-xs text-gray-500">Provision</p>
                                 <p className="tabular font-display text-3xl font-semibold text-gray-900 dark:text-white">{formatCurrency(commissionAmount)}</p>
+                                {editingOriginal && Math.abs(editingOriginal.amount - commissionAmount) >= 0.005 && (
+                                    editingOriginal.source === 'statement' ? (
+                                        <div className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                                            <p>{keepStatementAmount ? <>Gespeichert bleibt der Betrag aus der Abrechnung: <span className="tabular font-medium">{formatCurrency(editingOriginal.amount)}</span></> : <>Statt {formatCurrency(editingOriginal.amount)} aus der Abrechnung wird der berechnete Betrag gespeichert.</>}</p>
+                                            <label className="flex items-center gap-2">
+                                                <input type="checkbox" checked={!keepStatementAmount} onChange={(e) => setKeepStatementAmount(!e.target.checked)} />
+                                                Berechneten Betrag speichern
+                                            </label>
+                                        </div>
+                                    ) : (
+                                        <p className="tabular mt-1 text-xs text-gray-600 dark:text-gray-300">Bisher gespeichert {formatCurrency(editingOriginal.amount)} → neu {formatCurrency(commissionAmount)}</p>
+                                    )
+                                )}
                                 {formIsCourtage && (
                                     <p className="mt-1 text-xs text-gray-500">
                                         {courtageRates} {courtageRates === 1 ? 'Rate' : 'Raten'} à {formatCurrency((Number(netPremium) || 0) * (Number(commissionRate) || 0) / 100)}, {category === 'car' ? 'Auszahlung mit der Vermittlerabrechnung' : 'Auszahlung zum 31.12.'}

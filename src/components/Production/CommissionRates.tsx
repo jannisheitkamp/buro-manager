@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, GitMerge, Pencil, Plus, Search } from 'lucide-react';
+import { Calculator, Eye, EyeOff, GitMerge, Pencil, Plus, Search } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
@@ -8,6 +8,7 @@ import { GAP_GROUP_LABELS } from '@/lib/gaps';
 import { Modal } from '@/components/Modal';
 import { Button, Field } from '@/components/ui';
 import { cn } from '@/utils/cn';
+import { RecalcPreview } from './RecalcPreview';
 
 const nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
 const parse = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
@@ -16,12 +17,14 @@ type Props = {
   /** Eigene Sätze je Produktname */
   myRates: Record<string, number>;
   onSaved: (name: string, value: number | null) => void;
+  /** nach einer bestätigten Neuberechnung */
+  onEntriesChanged?: () => void;
 };
 
 type EditState = { product: Product | null; name: string; area: string; calc_method: CalcMethod; default_rate: string; lv_factor: string; max_years: string; tax: string; gap_group: string; aliases: string; active: boolean };
 
 /** Alle Produkte mit Team-Standard und eigenem Satz; Admins pflegen den Katalog */
-export const CommissionRates = ({ myRates, onSaved }: Props) => {
+export const CommissionRates = ({ myRates, onSaved, onEntriesChanged }: Props) => {
   const { user, profile } = useStore();
   const isAdmin = !!profile?.roles?.includes('admin');
   const { products, reload } = useProducts();
@@ -35,6 +38,8 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
   const [mergeFrom, setMergeFrom] = useState<Product | null>(null);
   const [mergeInto, setMergeInto] = useState('');
   const [usage, setUsage] = useState<Record<string, number> | null>(null);
+  // Neuberechnung eigener Verträge: alle Produkte oder nach Satzänderung nur das eine
+  const [recalc, setRecalc] = useState<{ product?: string; quiet?: boolean } | null>(null);
 
   // Nutzung je Produkt (nur Admins, für das Aufräumen)
   const loadUsage = useCallback(async () => {
@@ -101,6 +106,8 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
         : await supabase.from('user_commission_settings').insert({ user_id: user.id, category: p.area, sub_category: p.name, rate_value: value, updated_at: new Date().toISOString() });
     if (error) return toast.error('Satz konnte nicht gespeichert werden.');
     onSaved(p.name, value === null || value === p.default_rate ? null : value);
+    // Betroffene eigene Verträge zur Neuberechnung anbieten (Vorschau, nichts automatisch)
+    setRecalc({ product: p.name, quiet: true });
     setDrafts((d) => {
       const n = { ...d };
       delete n[p.name];
@@ -157,7 +164,10 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
             </h2>
             <p className="text-xs text-gray-500">Leeres Feld bei „Mein Satz“ = Team-Standard. {isAdmin ? 'Als Admin legst du den Team-Standard fest.' : 'Den Team-Standard legt ein Admin fest.'}</p>
           </div>
-          <Button icon={Plus} onClick={() => openEdit(null)}>Produkt hinzufügen</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" icon={Calculator} onClick={() => setRecalc({})}>Mit meinen aktuellen Sätzen neu berechnen</Button>
+            <Button icon={Plus} onClick={() => openEdit(null)}>Produkt hinzufügen</Button>
+          </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -349,6 +359,9 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
           </div>
         </div>
       </Modal>
+      {recalc && user && (
+        <RecalcPreview userId={user.id} myRates={myRates} product={recalc.product} quietIfEmpty={recalc.quiet} onClose={() => setRecalc(null)} onApplied={onEntriesChanged} />
+      )}
     </section>
   );
 };
