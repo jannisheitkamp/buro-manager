@@ -21,7 +21,7 @@ import { StatementReconciliation, type EntryPrefill } from '@/components/Product
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
 import { CANCEL_REASONS, countsAsActive, isNumberChange, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
-import { reserveSplit } from '@/lib/reserve';
+import { reserveRateOf, reserveSplit } from '@/lib/reserve';
 import { insuranceTaxRate, netFromGross, plausibilityWarnings } from '@/lib/plausibility';
 import { AREAS, areaLabel, calcWithReplacement, isReplaceable, maxYearsFor, methodOf, productByName, useProducts } from '@/lib/products';
 import { ProductPicker } from '@/components/ProductPicker';
@@ -270,6 +270,8 @@ export const Production = () => {
   const [netPremium, setNetPremium] = useState<number | ''>(''); // e.g. 50.00
   const [grossPremium, setGrossPremium] = useState<number | ''>('');
   const [endDate, setEndDate] = useState(''); // Ablaufdatum (Plausibilität der Laufzeit)
+  // Stornoreserve in %: leer = Standard (10 % bei Leben, sonst keine)
+  const [reserveRate, setReserveRate] = useState<number | ''>('');
   // Beim Bearbeiten: gespeicherter Betrag und Herkunft. Ein Betrag aus der Abrechnung bleibt, außer man wählt ausdrücklich den berechneten
   const [editingOriginal, setEditingOriginal] = useState<{ amount: number; source: string } | null>(null);
   const [keepStatementAmount, setKeepStatementAmount] = useState(true);
@@ -364,6 +366,7 @@ export const Production = () => {
       return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
   }, [entries, user?.id]);
   const formIsCourtage = formMethod === 'courtage_rate';
+  const formReserveRate = reserveRate === '' ? reserveRateOf({ category, liability_rate: 0 }) : Number(reserveRate);
   // Netto aus Brutto (Versicherungsteuer laut Produkt) und Warnungen beim Erfassen, nichts wird blockiert
   const formProduct = productByName(subCategory);
   const formTax = insuranceTaxRate(formProduct);
@@ -457,7 +460,8 @@ export const Production = () => {
             valuation_sum: valuationSum,
             commission_amount: keepsStatementAmount ? editingOriginal!.amount : commissionAmount,
             amount_source: keepsStatementAmount ? 'statement' : 'calculated',
-            liability_rate: 0, // ungenutzt: die Stornoreserve (ca. 10 % bei Leben) kommt aus der Vermittlerabrechnung bzw. als Schätzung (lib/reserve.ts)
+            // Stornoreserve in % (Anzeige ausgezahlt/Reserve; mit importierter Abrechnung zählen die echten Beträge)
+            liability_rate: formIsCourtage ? 0 : formReserveRate,
             status,
             cancelled_at: status === 'cancelled' ? (cancelledAt || format(new Date(), 'yyyy-MM-dd')) : null,
             cancel_reason: status === 'cancelled' ? (cancelReason || null) : null,
@@ -536,6 +540,7 @@ export const Production = () => {
       setCancelNote('');
       setStartDate('');
       setEndDate('');
+      setReserveRate('');
       setPolicingDate('');
       setCommissionReceivedDate('');
       setNetPremium('');
@@ -597,6 +602,7 @@ export const Production = () => {
       setSubCategory(entry.sub_category);
       setStartDate(entry.start_date || '');
       setEndDate(entry.end_date || '');
+      setReserveRate(Number(entry.liability_rate) > 0 ? Number(entry.liability_rate) : '');
       setPolicingDate(entry.policing_date || '');
       setCommissionReceivedDate(entry.commission_received_date || '');
       setPaymentMethod(entry.payment_method);
@@ -1470,6 +1476,18 @@ export const Production = () => {
                                     </p>
                                 )}
                             </div>
+                            {!formIsCourtage && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-100 pt-3 text-sm dark:border-brand-900">
+                                    <label htmlFor="pf-reserve" className="text-gray-700 dark:text-gray-300">Stornoreserve</label>
+                                    <span className="flex items-center gap-1">
+                                        <input id="pf-reserve" type="number" min={0} max={100} step="0.5" inputMode="decimal" placeholder={String(reserveRateOf({ category, liability_rate: 0 }))} value={reserveRate} onChange={e => setReserveRate(e.target.value === '' ? '' : Number(e.target.value))} className="input tabular w-16 py-1 text-center" />
+                                        <span className="text-xs text-gray-500">%</span>
+                                    </span>
+                                    {formReserveRate > 0 && commissionAmount > 0 && (
+                                        <p className="tabular w-full text-xs text-gray-500">Einbehalt {formatCurrency(commissionAmount * formReserveRate / 100)}, Auszahlung {formatCurrency(commissionAmount * (1 - formReserveRate / 100))}</p>
+                                    )}
+                                </div>
+                            )}
                             {formWarnings.length > 0 && (
                                 <ul className="space-y-1.5 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" aria-label="Hinweise zur Eingabe">
                                     {formWarnings.map(w => <li key={w} className="flex gap-1.5"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{w}</li>)}
