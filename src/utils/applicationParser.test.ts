@@ -99,4 +99,10 @@ describe('Nummer einer Person zuordnen', () => {
     expect(matchAgency('111111111', people)).toBeNull();
     expect(matchAgency(undefined, people)).toBeNull();
   });
+  it('mehrdeutig oder nicht freigeschaltet: niemand; eigene Nummer geht vor', () => {
+    const dup = [{ id: 'x', agency_number: '987654321' }, { id: 'y', agency_number: '987 654 321' }];
+    expect(matchAgency('987654321', dup)).toBeNull();
+    expect(matchAgency('987654321', dup, 'y')).toBe('y');
+    expect(matchAgency('987654321', [{ id: 'z', agency_number: '987654321', is_approved: false }])).toBeNull();
+  });
 });

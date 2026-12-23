@@ -189,16 +189,20 @@ export const Production = () => {
               if (app.duration) setDuration(app.duration);
               if (app.submission_date) setSubmissionDate(app.submission_date);
               // Abschluss/Betreuung getrennt über die Vermittlernummer (nie die Inkassostelle)
+              // Nur bei genau einem freigeschalteten Treffer; Zuordnung zu Kollegen wird angezeigt (Prüfen vor dem Speichern)
               const unknown: string[] = [];
+              const others: string[] = [];
               const person = (n: string | undefined, label: string, set: (v: string) => void) => {
                   if (!n) return;
-                  const id = matchAgency(n, profiles);
-                  if (id) set(id);
-                  else unknown.push(`${label} ${n}`);
+                  const id = matchAgency(n, profiles, user?.id);
+                  if (!id) { unknown.push(`${label} ${n}`); return; }
+                  set(id);
+                  if (id !== user?.id) others.push(`${label}: ${profiles.find((p) => p.id === id)?.full_name}`);
               };
               person(app.closer_number, 'Abschlussstelle', setClosedBy);
               person(app.advisor_number, 'Betreuungsstelle', setManagedBy);
-              if (unknown.length) toast(`Keiner Person zugeordnet: ${unknown.join(', ')}. Bitte von Hand wählen.`);
+              if (others.length) toast(`Zugeordnet – ${others.join(', ')}. Bitte prüfen.`);
+              if (unknown.length) toast(`Nicht eindeutig zugeordnet: ${unknown.join(', ')}. Bitte von Hand wählen.`);
               return;
           }
 

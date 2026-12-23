@@ -119,9 +119,18 @@ export function parseApplicationLines(lines: PdfLine[]): ApplicationData {
   return r;
 }
 
-/** Person zur Vermittlernummer finden; verglichen werden nur die Ziffern */
-export function matchAgency<T extends { id: string; agency_number?: string | null }>(number: string | undefined, people: T[]): string | null {
+/**
+ * Person zur Vermittlernummer finden; verglichen werden nur die Ziffern.
+ * Nur freigeschaltete Profile, die eigene Nummer zuerst; bei mehreren Treffern keiner (nicht raten).
+ */
+export function matchAgency<T extends { id: string; agency_number?: string | null; is_approved?: boolean | null }>(
+  number: string | undefined,
+  people: T[],
+  selfId?: string,
+): string | null {
   const d = digits(number);
   if (!d) return null;
-  return people.find((p) => digits(p.agency_number) === d)?.id ?? null;
+  const hits = people.filter((p) => p.is_approved !== false && digits(p.agency_number) === d);
+  if (selfId && hits.some((p) => p.id === selfId)) return selfId;
+  return hits.length === 1 ? hits[0].id : null;
 }
