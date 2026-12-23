@@ -418,10 +418,6 @@ export const Production = () => {
     supabase.from('commission_items').select('policy_norm, entry_id, amount_paid, amount_reserve, kind, period_from, booking_month').eq('user_id', user.id)
         .then(({ data }) => setStatementItems(data || []));
   }, [user, statementsVersion]);
-  const statementKeys = useMemo(() => ({
-      policies: new Set(statementItems.map(i => i.policy_norm)),
-      entryIds: new Set(statementItems.flatMap(i => (i.entry_id ? [i.entry_id] : []))),
-  }), [statementItems]);
 
   const loadLvSnapshots = async () => {
     const years = Array.from(new Set([thisYear, typeof selectedYear === 'number' ? selectedYear : thisYear, Number(lvMonth.slice(0, 4))]));
@@ -658,11 +654,7 @@ export const Production = () => {
   // Sach-Courtage: eigene Sachverträge, die im gewählten Jahr Raten haben (auch Folgejahre, bis zum Storno)
   const courtageYearSel = selectedYear === 'all' ? thisYear : selectedYear;
   const courtageEntries = entries.filter(e => e.user_id === user?.id && isCourtage(e.sub_category));
-  const courtageSummary = summarizeCourtage(courtageEntries, courtagePayouts, courtageYearSel, new Date(), statementKeys);
-  // Courtage, die mit der Vermittlerabrechnung kam (KFZ nach „für die Zeit vom“, Bestandspflege nach Buchungsmonat)
-  const statementCourtage = statementItems
-      .filter(i => (i.kind === 'courtage' || i.kind === 'bestandspflege') && String(i.period_from || i.booking_month || '').startsWith(`${courtageYearSel}-`))
-      .reduce((sum, i) => sum + Math.round(Number(i.amount_paid) * 100), 0) / 100;
+  const courtageSummary = summarizeCourtage(courtageEntries, courtagePayouts, courtageYearSel);
   const courtageOpenIds = new Set(courtageSummary.openIds);
   const courtagePaidIds = new Set(courtagePayouts.filter(p => p.year === courtageYearSel).map(p => p.entry_id));
 
@@ -974,7 +966,6 @@ export const Production = () => {
                         onMarkAllReceived={markAllCourtageReceived}
                         marking={markingCourtage}
                         loading={loading}
-                        viaStatement={statementCourtage}
                     />
                 </div>
 
@@ -1474,7 +1465,7 @@ export const Production = () => {
                                 )}
                                 {formIsCourtage && (
                                     <p className="mt-1 text-xs text-gray-500">
-                                        {courtageRates} {courtageRates === 1 ? 'Rate' : 'Raten'} à {formatCurrency((Number(netPremium) || 0) * (Number(commissionRate) || 0) / 100)}, {category === 'car' ? 'Auszahlung mit der Vermittlerabrechnung' : 'Auszahlung zum 31.12.'}
+                                        {courtageRates} {courtageRates === 1 ? 'Rate' : 'Raten'} à {formatCurrency((Number(netPremium) || 0) * (Number(commissionRate) || 0) / 100)}, Auszahlung zum 31.12.
                                         {!startDate && paymentMethod !== 'one_time' && ' Ohne Vertragsbeginn wird das ganze Jahr gerechnet.'}
                                     </p>
                                 )}

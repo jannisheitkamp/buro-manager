@@ -1,10 +1,9 @@
 // Sach-Courtage: wird je Rate (Zahlweise) verdient und gesammelt zum 31.12. ausgezahlt.
 // Sachverträge laufen weiter, also gibt es auch in den Folgejahren Courtage, bis zum Storno.
-// Ausnahme (Kanal „statement“): KFZ und Verträge, die in einer Vermittlerabrechnung auftauchen
-// (z. B. Bestandspflege). Deren Courtage kommt mit der Abrechnung, nicht zum 31.12.
+// Auch KFZ und Bestandspflege aus der Vermittlerabrechnung: die geht an den Chef, ausgezahlt wird
+// trotzdem alles gesammelt zum 31.12. Die Abrechnung dient nur zur Kontrolle der Beträge.
 
 import { isCourtageProduct } from '@/lib/products';
-import { normalizePolicy } from '@/lib/statementParser';
 
 const MONTHS_PER_RATE: Record<string, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
 
@@ -37,24 +36,9 @@ export type CourtageEntry = {
   commission_rate: number | null;
   commission_amount: number | null;
   cancelled_at?: string | null;
-  category?: string | null;
-  policy_number?: string | null;
+  /** 'statement' = Betrag aus der Vermittlerabrechnung übernommen, gilt dann statt Beitrag × Satz */
+  amount_source?: string | null;
 };
-
-export type CourtageChannel = 'statement' | 'year_end';
-
-/**
- * Auszahlungsweg der Courtage, automatisch bestimmt: KFZ oder ein Vertrag mit Posten in einer
- * Vermittlerabrechnung (über VSNR oder Hand-Verknüpfung) → 'statement', sonst 'year_end'.
- */
-export function courtageChannel(
-  e: Pick<CourtageEntry, 'id' | 'category' | 'policy_number'>,
-  statement?: { policies: Set<string>; entryIds: Set<string> },
-): CourtageChannel {
-  if (e.category === 'car') return 'statement';
-  if (statement && (statement.entryIds.has(e.id) || statement.policies.has(normalizePolicy(e.policy_number)))) return 'statement';
-  return 'year_end';
-}
 
 export type CourtagePayout = { entry_id: string; year: number; received_date: string };
 
@@ -91,6 +75,11 @@ export function courtageMonthsInYear(e: CourtageEntry, year: number): number[] {
 
 /** Courtage je Rate. Fällt auf den gespeicherten Betrag zurück, wenn Beitrag oder Satz fehlen. */
 export function courtagePerRate(e: CourtageEntry): number {
+  // Betrag aus der Abrechnung übernommen: der gilt, verteilt auf die Raten des ersten Jahres
+  if (e.amount_source === 'statement') {
+    const n = courtageInstallments(e.start_date || e.submission_date, e.payment_method);
+    return n ? Number(e.commission_amount || 0) / n : 0;
+  }
   const net = Number(e.net_premium || 0);
   const rate = Number(e.commission_rate || 0);
   if (net && rate) return (net * rate) / 100;
@@ -119,17 +108,7 @@ export type CourtageSummary = {
   openIds: string[];
 };
 
-/**
- * Courtage-Topf zum 31.12. Verträge mit Kanal 'statement' (KFZ, Abrechnungsposten) zählen nicht mit,
- * sonst würden sie doppelt gezählt.
- */
-export function summarizeCourtage(
-  entries: CourtageEntry[],
-  payouts: CourtagePayout[],
-  year: number,
-  today = new Date(),
-  statement?: { policies: Set<string>; entryIds: Set<string> },
-): CourtageSummary {
+export function summarizeCourtage(entries: CourtageEntry[], payouts: CourtagePayout[], year: number, today = new Date()): CourtageSummary {
   const paid = new Set(payouts.filter((p) => p.year === year).map((p) => p.entry_id));
   const byMonth = Array(12).fill(0) as number[];
   let open = 0, earned = 0, received = 0, fromRenewals = 0;
@@ -137,7 +116,6 @@ export function summarizeCourtage(
   const currentMonth = year < today.getFullYear() ? 11 : year > today.getFullYear() ? -1 : today.getMonth();
 
   for (const e of entries) {
-    if (courtageChannel(e, statement) === 'statement') continue;
     const months = courtageMonthsInYear(e, year);
     if (months.length === 0) continue;
     const perRate = courtagePerRate(e);
