@@ -337,6 +337,17 @@ const demoUser = () => {
 const session = () => ({ access_token: 'demo', refresh_token: 'demo', token_type: 'bearer', expires_in: 3600, user: demoUser() });
 
 const noop = () => {};
+// Antwort einer Mengen-RPC mit .order()/.range() wie bei Supabase (Sortierung im Demo egal)
+const pagedResult = (data: any[]) => {
+  let rows = data;
+  const r = {
+    order: () => r,
+    range: (from: number, to: number) => { rows = data.slice(from, to + 1); return r; },
+    then: (ok: (v: Result) => any, fail?: (e: unknown) => any) => Promise.resolve({ data: rows, error: null }).then(ok, fail),
+  };
+  return r;
+};
+
 const channel = () => {
   const ch: any = { on: () => ch, subscribe: (cb?: (s: string) => void) => { cb?.('SUBSCRIBED'); return ch; }, unsubscribe: async () => 'ok', send: async () => 'ok' };
   return ch;
@@ -390,7 +401,7 @@ export const createDemoClient = (): any => {
     }
     if (fn === 'team_production') {
       const data = table('production_entries').map((e) => ({ user_id: e.user_id, status: e.status, submission_date: e.submission_date, commission_amount: e.commission_amount, life_values: e.life_values }));
-      return Promise.resolve({ data, error: null });
+      return pagedResult(data);
     }
     if (fn === 'product_usage') {
       const data = table('insurance_products').map((p) => ({

@@ -109,10 +109,12 @@ export const Customers = () => {
   const load = useCallback(async () => {
     const [{ data: c, error }, { data: e }, { data: cb }, { data: f }, { data: x }] = await Promise.all([
       fetchAll((a, b) => supabase.from('customers').select('*').order('last_name').order('id').range(a, b)),
-      supabase
+      fetchAll((a, b) => supabase
         .from('production_entries')
         .select(ENTRY_COLUMNS)
-        .order('submission_date', { ascending: false }),
+        .order('submission_date', { ascending: false })
+        .order('id')
+        .range(a, b)),
       supabase.from('callbacks').select('id, customer_id, topic, priority, status, created_at').not('customer_id', 'is', null).neq('status', 'done'),
       supabase.from('contract_followups').select('entry_id, due_date, state'),
       fetchAll((a, b) => supabase.from('customer_contracts').select('*').order('created_at').order('id').range(a, b)),

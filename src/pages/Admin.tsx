@@ -3,6 +3,7 @@ import { Avatar } from '@/components/ui';
 import { PageHeader } from '@/components/ui';
 import { HeroDivider, HeroNumber, HeroPanel, HeroStat } from '@/components/ui/hero';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { PROFILE_COLUMNS } from '@/lib/profiles';
 import { useStore } from '@/store/useStore';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -50,7 +51,7 @@ export const Admin = () => {
             setUsers(allUsers || []);
 
             // 2. Revenue (Global)
-            const { data: revenue } = await supabase.from('production_entries').select('commission_amount');
+            const { data: revenue } = await fetchAll<{ commission_amount: number | null }>((a, b) => supabase.from('production_entries').select('commission_amount').order('id').range(a, b));
             const totalRevenue = revenue?.reduce((acc, curr) => acc + (curr.commission_amount || 0), 0) || 0;
 
             // 3. Recent Activity (Production)
