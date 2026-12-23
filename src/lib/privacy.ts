@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 
 /*
  * Privatsphäre-Modus für Präsentationen: Namen, Beträge, Telefonnummern,
@@ -117,14 +118,9 @@ function stop() {
 }
 
 async function pageAll<T>(table: string, columns: string): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
-    if (error || !data) break;
-    out.push(...(data as T[]));
-    if (data.length < 1000) break;
-  }
-  return out;
+  // Bei einem Fehler zählt, was bis dahin geladen ist
+  const { data } = await fetchAll<T>((from, to) => supabase.from(table).select(columns).order('id').range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: unknown }>);
+  return data;
 }
 
 /** Lädt alle Namen, die die angemeldete Person sehen darf (Kunden, Leads, Kollegen, Rückrufe). */

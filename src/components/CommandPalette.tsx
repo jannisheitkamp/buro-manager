@@ -4,6 +4,7 @@ import { Search, CornerDownLeft, Contact, FileText, Target } from 'lucide-react'
 import { Dialog, DialogPanel, Combobox, ComboboxInput, ComboboxOptions, ComboboxOption } from '@headlessui/react';
 import { useCommandPalette } from '@/store/overlays';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { ALL_NAV_ITEMS } from '@/lib/navigation';
 import { useTrainingAccess } from '@/hooks/useTrainingAccess';
 import { useStore } from '@/store/useStore';
@@ -68,10 +69,10 @@ export const CommandPalette = () => {
     if (!open) return;
     let cancelled = false;
     Promise.all([
-      supabase.from('customers').select('id, last_name, first_name, phone, email, birth_date'),
-      supabase.from('production_entries').select('id, customer_id, policy_number, sub_category, category, customer_name, customer_firstname').not('policy_number', 'is', null),
-      supabase.from('leads').select('id, customer_name, phone, product, status'),
-      supabase.from('customer_contracts').select('id, customer_id, policy_number, sub_category, insurer').not('policy_number', 'is', null),
+      fetchAll((a, b) => supabase.from('customers').select('id, last_name, first_name, phone, email, birth_date').order('id').range(a, b)),
+      fetchAll((a, b) => supabase.from('production_entries').select('id, customer_id, policy_number, sub_category, category, customer_name, customer_firstname').not('policy_number', 'is', null).order('id').range(a, b)),
+      fetchAll((a, b) => supabase.from('leads').select('id, customer_name, phone, product, status').order('id').range(a, b)),
+      fetchAll((a, b) => supabase.from('customer_contracts').select('id, customer_id, policy_number, sub_category, insurer').not('policy_number', 'is', null).order('id').range(a, b)),
     ]).then(([c, e, l, x2]) => {
       if (cancelled) return;
       const name = (last: string, first?: string | null) => `${last}${first ? `, ${first}` : ''}`;

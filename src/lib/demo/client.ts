@@ -166,6 +166,7 @@ class Query implements PromiseLike<Result> {
   private preds: Pred[] = [];
   private orders: { col: string; asc: boolean }[] = [];
   private lim: number | null = null;
+  private off = 0;
   private fields: Field[] = [{ kind: 'all' }];
   private mode: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select';
   private payload: any = null;
@@ -208,7 +209,7 @@ class Query implements PromiseLike<Result> {
   or(expr: string) { this.preds.push(parseOr(expr)); return this; }
   order(col: string, o?: { ascending?: boolean }) { this.orders.push({ col, asc: o?.ascending !== false }); return this; }
   limit(n: number) { this.lim = n; return this; }
-  range(from: number, to: number) { this.lim = to + 1; void from; return this; }
+  range(from: number, to: number) { this.off = from; this.lim = to - from + 1; return this; }
   returns() { return this; }
   maybeSingle() { this.singleMode = 'maybe'; return this; }
   single() { this.singleMode = 'one'; return this; }
@@ -288,7 +289,7 @@ class Query implements PromiseLike<Result> {
       });
     }
     const count = out.length;
-    if (this.lim != null) out = out.slice(0, this.lim);
+    if (this.lim != null || this.off) out = out.slice(this.off, this.lim != null ? this.off + this.lim : undefined);
     if (this.head) return { data: null, error: null, count };
     const data = clone(out.map((r) => project(t, r, this.fields)));
     if (this.singleMode) {

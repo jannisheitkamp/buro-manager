@@ -5,6 +5,7 @@ import { de } from 'date-fns/locale';
 import { BellRing, Building2, Cake, ChevronDown, Mail, MessageCircle, EyeOff, FileSpreadsheet, Phone, Plus, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { useStore } from '@/store/useStore';
 import { Button, EmptyState, PageHeader, PageLoading, Segmented } from '@/components/ui';
 import { CountUp, HeroDivider, HeroPanel, HeroStat, StatusPill, Tag } from '@/components/ui/hero';
@@ -107,14 +108,14 @@ export const Customers = () => {
 
   const load = useCallback(async () => {
     const [{ data: c, error }, { data: e }, { data: cb }, { data: f }, { data: x }] = await Promise.all([
-      supabase.from('customers').select('*').order('last_name'),
+      fetchAll((a, b) => supabase.from('customers').select('*').order('last_name').order('id').range(a, b)),
       supabase
         .from('production_entries')
         .select(ENTRY_COLUMNS)
         .order('submission_date', { ascending: false }),
       supabase.from('callbacks').select('id, customer_id, topic, priority, status, created_at').not('customer_id', 'is', null).neq('status', 'done'),
       supabase.from('contract_followups').select('entry_id, due_date, state'),
-      supabase.from('customer_contracts').select('*').order('created_at'),
+      fetchAll((a, b) => supabase.from('customer_contracts').select('*').order('created_at').order('id').range(a, b)),
     ]);
     const [{ data: gr }, { data: pp }, { data: ur }] = await Promise.all([
       supabase.from('gap_rules').select('*').order('sort'),
