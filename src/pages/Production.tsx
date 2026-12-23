@@ -21,6 +21,7 @@ import { StatementReconciliation, type EntryPrefill } from '@/components/Product
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
 import { CANCEL_REASONS, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
+import { reserveSplit } from '@/lib/reserve';
 import { AREAS, areaLabel, calcWithReplacement, isReplaceable, maxYearsFor, methodOf, productByName, useProducts } from '@/lib/products';
 import { ProductPicker } from '@/components/ProductPicker';
 import { CommissionRates } from '@/components/Production/CommissionRates';
@@ -75,6 +76,8 @@ export const Production = () => {
   const [reportOpen, setReportOpen] = useState(false);
   const [statementImportOpen, setStatementImportOpen] = useState(false);
   const [statementsVersion, setStatementsVersion] = useState(0);
+  // Posten aus importierten Vermittlerabrechnungen (für Stornoreserve und Courtage-Kanal)
+  const [statementItems, setStatementItems] = useState<{ policy_norm: string; entry_id: string | null; amount_paid: number; amount_reserve: number; kind: string; period_from: string | null; booking_month: string | null }[]>([]);
   const [reportMonth, setReportMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [reportScope, setReportScope] = useState<'me' | 'team'>('me');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -396,6 +399,16 @@ export const Production = () => {
     fetchEntries();
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('commission_items').select('policy_norm, entry_id, amount_paid, amount_reserve, kind, period_from, booking_month').eq('user_id', user.id)
+        .then(({ data }) => setStatementItems(data || []));
+  }, [user, statementsVersion]);
+  const statementKeys = useMemo(() => ({
+      policies: new Set(statementItems.map(i => i.policy_norm)),
+      entryIds: new Set(statementItems.flatMap(i => (i.entry_id ? [i.entry_id] : []))),
+  }), [statementItems]);
+
   const loadLvSnapshots = async () => {
     const years = Array.from(new Set([thisYear, typeof selectedYear === 'number' ? selectedYear : thisYear, Number(lvMonth.slice(0, 4))]));
     const lists = await Promise.all(years.map((y) => fetchLvSnapshots(y)));
@@ -431,7 +444,7 @@ export const Production = () => {
             commission_rate: Number(commissionRate),
             valuation_sum: valuationSum,
             commission_amount: commissionAmount,
-            liability_rate: 0, // Stornohaftung wird nicht mehr einbehalten
+            liability_rate: 0, // ungenutzt: die Stornoreserve (ca. 10 % bei Leben) kommt aus der Vermittlerabrechnung bzw. als Schätzung (lib/reserve.ts)
             status,
             cancelled_at: status === 'cancelled' ? (cancelledAt || format(new Date(), 'yyyy-MM-dd')) : null,
             cancel_reason: status === 'cancelled' ? (cancelReason || null) : null,
@@ -614,7 +627,11 @@ export const Production = () => {
   // Sach-Courtage: eigene Sachverträge, die im gewählten Jahr Raten haben (auch Folgejahre, bis zum Storno)
   const courtageYearSel = selectedYear === 'all' ? thisYear : selectedYear;
   const courtageEntries = entries.filter(e => e.user_id === user?.id && isCourtage(e.sub_category));
-  const courtageSummary = summarizeCourtage(courtageEntries, courtagePayouts, courtageYearSel);
+  const courtageSummary = summarizeCourtage(courtageEntries, courtagePayouts, courtageYearSel, new Date(), statementKeys);
+  // Courtage, die mit der Vermittlerabrechnung kam (KFZ nach „für die Zeit vom“, Bestandspflege nach Buchungsmonat)
+  const statementCourtage = statementItems
+      .filter(i => (i.kind === 'courtage' || i.kind === 'bestandspflege') && String(i.period_from || i.booking_month || '').startsWith(`${courtageYearSel}-`))
+      .reduce((sum, i) => sum + Math.round(Number(i.amount_paid) * 100), 0) / 100;
   const courtageOpenIds = new Set(courtageSummary.openIds);
   const courtagePaidIds = new Set(courtagePayouts.filter(p => p.year === courtageYearSel).map(p => p.entry_id));
 
@@ -687,6 +704,8 @@ export const Production = () => {
   const cancelledCount = filteredEntries.length - activeEntries.length;
   const totalCommission = activeEntries.reduce((acc, curr) => acc + Number(curr.commission_amount || 0), 0);
   const totalLifeValues = activeEntries.reduce((acc, curr) => acc + Number(curr.life_values || 0), 0);
+  // Ausgezahlt vs. Stornoreserve (echte Werte aus der Abrechnung, sonst 10 % Schätzung bei Leben)
+  const commissionSplit = reserveSplit(activeEntries, statementItems);
 
   // Lebenswerte mit Monatslisten-Korrektur: nur sinnvoll für die eigene Gesamtsumme eines Jahres (ohne Filter)
   const canCorrectLv = viewMode === 'personal' && selectedYear !== 'all' && filterCategory === 'all' && !searchQuery && !onlyOpenCommission && !!user;
@@ -914,6 +933,7 @@ export const Production = () => {
                         contractCount={activeEntries.length}
                         cancelledCount={cancelledCount}
                         forecast={forecast}
+                        split={commissionSplit}
                     />
                     <CourtagePanel
                         year={courtageYearSel}
@@ -923,6 +943,7 @@ export const Production = () => {
                         onMarkAllReceived={markAllCourtageReceived}
                         marking={markingCourtage}
                         loading={loading}
+                        viaStatement={statementCourtage}
                     />
                 </div>
 

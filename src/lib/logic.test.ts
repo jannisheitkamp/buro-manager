@@ -1,7 +1,7 @@
 // Tests für Geld- und Fristenlogik: Provision, Courtage, Storno, Kündigungsfristen und Lücken
 import { describe, expect, it } from 'vitest';
 import { calcCommission, maxYearsFor } from './products';
-import { courtageForYear, courtageMonthsInYear, courtagePerRate, courtageRateMonths, type CourtageEntry } from './courtage';
+import { courtageChannel, courtageForYear, courtageMonthsInYear, courtagePerRate, courtageRateMonths, summarizeCourtage, type CourtageEntry } from './courtage';
 import { stornoStats } from './storno';
 import { nextDeadline, upcomingDeadlines } from './followups';
 import { customerGaps, GAP_RULE_SEED, ruleApplies, type GapRule } from './gaps';
@@ -82,6 +82,26 @@ describe('Courtage', () => {
 
   it('Leben-Produkte haben keine laufende Courtage', () => {
     expect(courtageMonthsInYear(phv({ sub_category: 'BU' }), 2026)).toEqual([]);
+  });
+
+  it('Kanal: KFZ und Verträge aus der Vermittlerabrechnung laufen nicht über den 31.12.', () => {
+    const statement = { policies: new Set(['900000001']), entryIds: new Set(['x']) };
+    expect(courtageChannel({ id: '1', category: 'car', policy_number: null })).toBe('statement');
+    expect(courtageChannel({ id: '2', category: 'property', policy_number: '54 900000001' }, statement)).toBe('statement');
+    expect(courtageChannel({ id: 'x', category: 'property', policy_number: '' }, statement)).toBe('statement');
+    expect(courtageChannel({ id: '3', category: 'property', policy_number: '900000002' }, statement)).toBe('year_end');
+  });
+
+  it('summarizeCourtage zählt Verträge mit Kanal „statement“ nicht im 31.12.-Topf', () => {
+    const today = new Date(2026, 11, 20);
+    const entries = [
+      phv({ id: 'a', category: 'property', policy_number: '900000002' }),
+      phv({ id: 'b', category: 'car', sub_category: 'KFZ' }),
+      phv({ id: 'c', category: 'property', policy_number: '900000001' }),
+    ];
+    const s = summarizeCourtage(entries, [], 2026, today, { policies: new Set(['900000001']), entryIds: new Set() });
+    expect(s.openIds).toEqual(['a']);
+    expect(s.open).toBe(9);
   });
 });
 

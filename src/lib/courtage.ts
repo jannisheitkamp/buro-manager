@@ -1,7 +1,10 @@
 // Sach-Courtage: wird je Rate (Zahlweise) verdient und gesammelt zum 31.12. ausgezahlt.
 // Sachverträge laufen weiter, also gibt es auch in den Folgejahren Courtage, bis zum Storno.
+// Ausnahme (Kanal „statement“): KFZ und Verträge, die in einer Vermittlerabrechnung auftauchen
+// (z. B. Bestandspflege). Deren Courtage kommt mit der Abrechnung, nicht zum 31.12.
 
 import { isCourtageProduct } from '@/lib/products';
+import { normalizePolicy } from '@/lib/statementParser';
 
 const MONTHS_PER_RATE: Record<string, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
 
@@ -34,7 +37,24 @@ export type CourtageEntry = {
   commission_rate: number | null;
   commission_amount: number | null;
   cancelled_at?: string | null;
+  category?: string | null;
+  policy_number?: string | null;
 };
+
+export type CourtageChannel = 'statement' | 'year_end';
+
+/**
+ * Auszahlungsweg der Courtage, automatisch bestimmt: KFZ oder ein Vertrag mit Posten in einer
+ * Vermittlerabrechnung (über VSNR oder Hand-Verknüpfung) → 'statement', sonst 'year_end'.
+ */
+export function courtageChannel(
+  e: Pick<CourtageEntry, 'id' | 'category' | 'policy_number'>,
+  statement?: { policies: Set<string>; entryIds: Set<string> },
+): CourtageChannel {
+  if (e.category === 'car') return 'statement';
+  if (statement && (statement.entryIds.has(e.id) || statement.policies.has(normalizePolicy(e.policy_number)))) return 'statement';
+  return 'year_end';
+}
 
 export type CourtagePayout = { entry_id: string; year: number; received_date: string };
 
@@ -99,7 +119,17 @@ export type CourtageSummary = {
   openIds: string[];
 };
 
-export function summarizeCourtage(entries: CourtageEntry[], payouts: CourtagePayout[], year: number, today = new Date()): CourtageSummary {
+/**
+ * Courtage-Topf zum 31.12. Verträge mit Kanal 'statement' (KFZ, Abrechnungsposten) zählen nicht mit,
+ * sonst würden sie doppelt gezählt.
+ */
+export function summarizeCourtage(
+  entries: CourtageEntry[],
+  payouts: CourtagePayout[],
+  year: number,
+  today = new Date(),
+  statement?: { policies: Set<string>; entryIds: Set<string> },
+): CourtageSummary {
   const paid = new Set(payouts.filter((p) => p.year === year).map((p) => p.entry_id));
   const byMonth = Array(12).fill(0) as number[];
   let open = 0, earned = 0, received = 0, fromRenewals = 0;
@@ -107,6 +137,7 @@ export function summarizeCourtage(entries: CourtageEntry[], payouts: CourtagePay
   const currentMonth = year < today.getFullYear() ? 11 : year > today.getFullYear() ? -1 : today.getMonth();
 
   for (const e of entries) {
+    if (courtageChannel(e, statement) === 'statement') continue;
     const months = courtageMonthsInYear(e, year);
     if (months.length === 0) continue;
     const perRate = courtagePerRate(e);
