@@ -5,6 +5,7 @@ import { Avatar, EmptyState } from '@/components/ui';
 import { correctedMonthlyLv, sumUntil, type LvSnapshot } from '@/lib/lifeValues';
 import { formatCurrency } from '@/lib/productionExport';
 import { cn } from '@/utils/cn';
+import { countsAsActive } from '@/lib/storno';
 
 type Person = { id: string; full_name: string; monthly_goal?: number | null; yearly_goal?: number | null };
 type Row = {
@@ -26,7 +27,7 @@ export function Leaderboard({ entries, profiles, snapshots, year, userId }: { en
       const prefix = boardPeriod === 'month' ? format(new Date(), 'yyyy-MM') : boardPeriod === 'year' ? format(new Date(), 'yyyy') : '';
       const userTotals: Record<string, { name: string; avatar: string | undefined; amount: number; lv: number; count: number }> = {};
 
-      entries.filter(e => e.status !== 'cancelled' && String(e.submission_date || '').startsWith(prefix)).forEach(e => {
+      entries.filter(e => countsAsActive(e) && String(e.submission_date || '').startsWith(prefix)).forEach(e => {
           const userId = e.user_id;
           if (!userTotals[userId]) {
               userTotals[userId] = {

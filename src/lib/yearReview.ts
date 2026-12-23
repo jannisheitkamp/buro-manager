@@ -1,4 +1,5 @@
 import { correctedMonthlyLv, sumUntil, type LvSnapshot } from '@/lib/lifeValues';
+import { countsAsActive } from '@/lib/storno';
 
 /*
  * Jahresrückblick („Dein Jahr“) aus dem Antragsbuch.
@@ -83,7 +84,7 @@ export function buildYearReview(
 ): YearReview {
   const inYear = entries.filter((e) => yearOf(e.submission_date) === year);
   const mine = inYear.filter((e) => e.user_id === userId);
-  const active = mine.filter((e) => e.status !== 'cancelled');
+  const active = mine.filter((e) => countsAsActive(e));
   const cancelled = mine.length - active.length;
 
   const monthlyLv = correctedMonthlyLv(entries, snapshots, userId, year);
@@ -106,10 +107,10 @@ export function buildYearReview(
   active.forEach((e) => weekdays[parseDay(String(e.submission_date)).getDay()]++);
   const wdMax = Math.max(...weekdays);
 
-  const prevMine = entries.filter((e) => e.user_id === userId && yearOf(e.submission_date) === year - 1 && e.status !== 'cancelled');
+  const prevMine = entries.filter((e) => e.user_id === userId && yearOf(e.submission_date) === year - 1 && countsAsActive(e));
 
   // Team: alle sichtbaren Verträge des Jahres, Rang nach Provision wie in der Rangliste
-  const teamActive = inYear.filter((e) => e.status !== 'cancelled');
+  const teamActive = inYear.filter((e) => countsAsActive(e));
   const byUser = new Map<string, number>();
   teamActive.forEach((e) => byUser.set(e.user_id, (byUser.get(e.user_id) || 0) + num(e.commission_amount)));
   const ranking = [...byUser.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);

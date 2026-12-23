@@ -21,6 +21,7 @@ import { DEFAULT_RULES, isOfficeClosed, planAssignee, type ReceptionRule } from 
 import { getStatusConfig, isStatusFresh } from '@/lib/status';
 import { fetchCarryover, vacationDaysUsedInYear } from '@/lib/vacation';
 import { customerBrain } from '@/lib/assistantCustomers';
+import { countsAsActive } from '@/lib/storno';
 
 export type BrainAnswer = { text: string; actions?: { label: string; href: string }[] };
 export type BrainContext = { userId: string; isAdmin: boolean; firstName?: string };
@@ -136,7 +137,7 @@ const isProductionQuestion = (t: string) =>
 type Row = { commission_amount: number | null; life_values: number | null; status: string; category: string; sub_category: string | null; user_id: string };
 
 const sumUp = (rows: Row[]) => {
-  const active = rows.filter((r) => r.status !== 'cancelled');
+  const active = rows.filter((r) => countsAsActive(r));
   return {
     count: active.length,
     cancelled: rows.length - active.length,

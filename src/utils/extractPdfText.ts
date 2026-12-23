@@ -1,3 +1,5 @@
+import { linesFromTextItems, type PdfLine, type RawTextItem } from '@/lib/statementParser';
+
 // pdf.js wird erst geladen, wenn wirklich ein PDF gelesen wird (spart ~1 MB beim Seitenaufruf).
 // Der Worker kommt aus dem eigenen Build statt von einem fremden CDN.
 export const extractPdfText = async (file: File, maxPages: number): Promise<string> => {
@@ -41,4 +43,23 @@ export const extractPdfText = async (file: File, maxPages: number): Promise<stri
     }
 
     return text.trim();
+};
+
+/**
+ * Alle Seiten als Zeilen mit x-Positionen (für die Vermittlerabrechnung: Spalten „Lasten“/„Gunsten“).
+ * Die Zeilenbildung macht der reine Parser, damit App und Tests dasselbe rechnen.
+ */
+export const extractPdfLines = async (file: File): Promise<PdfLine[]> => {
+    const [pdfjs, worker] = await Promise.all([
+        import('pdfjs-dist'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]);
+    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+    const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const lines: PdfLine[] = [];
+    for (let i = 1; i <= doc.numPages; i += 1) {
+        const content = await (await doc.getPage(i)).getTextContent();
+        lines.push(...linesFromTextItems(content.items as RawTextItem[]));
+    }
+    return lines;
 };

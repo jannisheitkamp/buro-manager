@@ -1,8 +1,16 @@
 // Storno-Gründe und Auswertung
 
-export const CANCEL_REASONS = ['Widerruf', 'Kündigung durch Kunde', 'Nichtzahlung', 'Umdeckung zu anderem Anbieter', 'Vertrag ersetzt (eigener Neuvertrag)', 'Sonstiges'];
+/** Reiner Nummern- oder Gesellschaftswechsel (z. B. KFZ zu GARANTA): kein echter Storno */
+export const NUMBER_CHANGE_REASON = 'Nummern-/Gesellschaftswechsel (kein Storno)';
+
+export const CANCEL_REASONS = ['Widerruf', 'Kündigung durch Kunde', 'Nichtzahlung', 'Umdeckung zu anderem Anbieter', 'Vertrag ersetzt (eigener Neuvertrag)', NUMBER_CHANGE_REASON, 'Sonstiges'];
 
 type Row = { category: string; status: string; cancel_reason?: string | null };
+
+export const isNumberChange = (e: { status?: string | null; cancel_reason?: string | null }) => e.status === 'cancelled' && e.cancel_reason === NUMBER_CHANGE_REASON;
+
+/** Zählt in Summen, Lebenswerten und Rangliste: alles außer echten Stornos (ein Nummernwechsel behält seine Werte) */
+export const countsAsActive = (e: { status?: string | null; cancel_reason?: string | null }) => e.status !== 'cancelled' || e.cancel_reason === NUMBER_CHANGE_REASON;
 
 export type StornoStats = {
   total: number;
@@ -12,7 +20,9 @@ export type StornoStats = {
   byReason: { reason: string; count: number }[];
 };
 
-export function stornoStats(rows: Row[], categories: string[]): StornoStats {
+export function stornoStats(allRows: Row[], categories: string[]): StornoStats {
+  // Der alte Vertrag eines Nummernwechsels zählt gar nicht, sein Nachfolger nimmt seinen Platz ein → Quote bleibt gleich
+  const rows = allRows.filter((r) => !isNumberChange(r));
   const cancelled = rows.filter((r) => r.status === 'cancelled');
   const byCategory = categories
     .map((id) => {

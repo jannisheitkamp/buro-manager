@@ -22,12 +22,14 @@ type Props = {
   cancelledCount: number;
   /** Hochrechnung bis Jahresende, nur im laufenden Jahr */
   forecast?: { commission: number; lifeValues: number; remainingMonths: number } | null;
+  /** Aufteilung in ausgezahlt und Stornoreserve */
+  split?: { paid: number; reserve: number; estimated: boolean };
 };
 
 /** Kopf der Produktionsseite: Jahresprovision, Lebenswerte gegen Ziel und der Verlauf über die Monate. */
 export const ProductionHero = ({
   periodLabel, totalCommission, totalLifeValues, lifeValuesGoal, goalExpected, lifeValuesNote, months,
-  contractCount, cancelledCount, forecast,
+  contractCount, cancelledCount, forecast, split,
 }: Props) => {
   const [mode, setMode] = useState<'commission' | 'lifeValues'>('commission');
   const mounted = useMounted();
@@ -48,6 +50,11 @@ export const ProductionHero = ({
             <span className="text-5xl sm:text-6xl">{euros}</span>
             <span className="text-3xl text-gray-500 dark:text-gray-400 sm:text-4xl">,{cents} €</span>
           </p>
+          {split && split.reserve !== 0 && (
+            <p className="tabular mt-3 text-sm text-gray-500 dark:text-gray-400" title={split.estimated ? 'Ohne importierte Abrechnung geschätzt: 10 % bei Leben/BU' : 'Laut Vermittlerabrechnung'}>
+              davon ausgezahlt {eur.format(split.paid)} €, Stornoreserve {eur.format(split.reserve)} €{split.estimated && <span className="text-gray-400"> (teils geschätzt)</span>}
+            </p>
+          )}
           <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
             {contractCount} {contractCount === 1 ? 'Vertrag' : 'Verträge'}
             {cancelledCount > 0 && <span className="text-gray-400">, dazu {cancelledCount} storniert</span>}

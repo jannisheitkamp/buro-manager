@@ -21,6 +21,7 @@ import {
   Sun,
   Trophy,
   Percent,
+  Scale,
   Building2,
   type LucideIcon,
 } from 'lucide-react';
@@ -54,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Meine Produktion', href: '/production', icon: TrendingUp, keywords: 'umsatz provision verträge lebenswerte courtage' },
       { name: 'Rangliste', href: '/production?tab=leaderboard', icon: Trophy, keywords: 'ranking team bestenliste' },
       { name: 'Provisionssätze', href: '/production?tab=rates', icon: Percent, keywords: 'courtage sätze promille' },
+      { name: 'Abrechnungsabgleich', href: '/production?tab=abgleich', icon: Scale, keywords: 'vermittlerabrechnung abrechnung abgleich kontoauszug stornoreserve' },
     ],
   },
   {

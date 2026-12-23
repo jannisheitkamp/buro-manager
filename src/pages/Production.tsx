@@ -7,7 +7,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Menu as MenuRoot, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { Plus, Search, FileText, Trash2, Pencil, FileDown,  Sparkles, Loader2, UploadCloud, FileSpreadsheet, ChevronDown, CalendarRange, Hourglass, ListChecks, X, CalendarClock, Check } from 'lucide-react';
+import { Plus, Search, FileText, Trash2, Pencil, FileDown,  Sparkles, Loader2, UploadCloud, FileSpreadsheet, ChevronDown, CalendarRange, Hourglass, ListChecks, X, CalendarClock, Check, AlertTriangle } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { Modal } from '@/components/Modal';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -16,9 +16,13 @@ import { toast } from 'react-hot-toast';
 import { useDropzone } from 'react-dropzone';
 import { ProductionHero, type HeroMonth } from '@/components/Production/ProductionHero';
 import { CourtagePanel } from '@/components/Production/CourtagePanel';
+import { StatementImport } from '@/components/Production/StatementImport';
+import { StatementReconciliation, type EntryPrefill } from '@/components/Production/StatementReconciliation';
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
-import { CANCEL_REASONS, stornoStats } from '@/lib/storno';
+import { CANCEL_REASONS, countsAsActive, isNumberChange, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
+import { reserveSplit } from '@/lib/reserve';
+import { insuranceTaxRate, netFromGross, plausibilityWarnings } from '@/lib/plausibility';
 import { AREAS, areaLabel, calcWithReplacement, isReplaceable, maxYearsFor, methodOf, productByName, useProducts } from '@/lib/products';
 import { ProductPicker } from '@/components/ProductPicker';
 import { CommissionRates } from '@/components/Production/CommissionRates';
@@ -48,6 +52,8 @@ const STATUS_META: Record<string, { label: string; tone: 'info' | 'success' | 'd
   submitted: { label: 'Eingereicht', tone: 'info' },
   policed: { label: 'Policiert', tone: 'success' },
   cancelled: { label: 'Storniert', tone: 'danger' },
+  // Nummern-/Gesellschaftswechsel: beendet, aber kein Storno
+  number_change: { label: 'Gewechselt', tone: 'info' },
 };
 
 const STATUS_PILL: Record<string, string> = {
@@ -71,13 +77,17 @@ export const Production = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyOpenCommission, setOnlyOpenCommission] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [statementImportOpen, setStatementImportOpen] = useState(false);
+  const [statementsVersion, setStatementsVersion] = useState(0);
+  // Posten aus importierten Vermittlerabrechnungen (für Stornoreserve und Courtage-Kanal)
+  const [statementItems, setStatementItems] = useState<{ policy_norm: string; entry_id: string | null; amount_paid: number; amount_reserve: number; kind: string; period_from: string | null; booking_month: string | null }[]>([]);
   const [reportMonth, setReportMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [reportScope, setReportScope] = useState<'me' | 'team'>('me');
   const [editingId, setEditingId] = useState<string | null>(null);
   // Ansicht kommt aus der Adresse (?tab=leaderboard / ?tab=rates), die Tabs oben schalten um
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const viewMode: 'personal' | 'leaderboard' | 'rates' = tabParam === 'rates' ? 'rates' : tabParam === 'leaderboard' ? 'leaderboard' : 'personal';
+  const viewMode: 'personal' | 'leaderboard' | 'rates' | 'reconcile' = tabParam === 'rates' ? 'rates' : tabParam === 'leaderboard' ? 'leaderboard' : tabParam === 'abgleich' ? 'reconcile' : 'personal';
   const thisYear = new Date().getFullYear();
   // Angezeigtes Jahr (auch Vorjahre); 'all' = alle Jahre
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(thisYear);
@@ -259,6 +269,10 @@ export const Production = () => {
   // Money
   const [netPremium, setNetPremium] = useState<number | ''>(''); // e.g. 50.00
   const [grossPremium, setGrossPremium] = useState<number | ''>('');
+  const [endDate, setEndDate] = useState(''); // Ablaufdatum (Plausibilität der Laufzeit)
+  // Beim Bearbeiten: gespeicherter Betrag und Herkunft. Ein Betrag aus der Abrechnung bleibt, außer man wählt ausdrücklich den berechneten
+  const [editingOriginal, setEditingOriginal] = useState<{ amount: number; source: string } | null>(null);
+  const [keepStatementAmount, setKeepStatementAmount] = useState(true);
   
   // Commission Logic
   const [commissionRate, setCommissionRate] = useState<number | ''>(''); // e.g. 8.0 (Promille) or 7.5 (Percent)
@@ -350,6 +364,13 @@ export const Production = () => {
       return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
   }, [entries, user?.id]);
   const formIsCourtage = formMethod === 'courtage_rate';
+  // Netto aus Brutto (Versicherungsteuer laut Produkt) und Warnungen beim Erfassen, nichts wird blockiert
+  const formProduct = productByName(subCategory);
+  const formTax = insuranceTaxRate(formProduct);
+  const suggestedNet = formIsCourtage && formTax > 0 && Number(grossPremium) > 0 ? netFromGross(Number(grossPremium), formTax) : null;
+  const formWarnings = plausibilityWarnings({
+      product: formProduct, paymentMethod, net: Number(netPremium) || 0, gross: Number(grossPremium) || 0, duration, startDate, endDate,
+  });
   const courtageRates = courtageInstallments(startDate, paymentMethod);
 
   // Update Category when SubCategory changes (reverse lookup if needed, or just handle in UI)
@@ -392,6 +413,16 @@ export const Production = () => {
     fetchEntries();
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('commission_items').select('policy_norm, entry_id, amount_paid, amount_reserve, kind, period_from, booking_month').eq('user_id', user.id)
+        .then(({ data }) => setStatementItems(data || []));
+  }, [user, statementsVersion]);
+  const statementKeys = useMemo(() => ({
+      policies: new Set(statementItems.map(i => i.policy_norm)),
+      entryIds: new Set(statementItems.flatMap(i => (i.entry_id ? [i.entry_id] : []))),
+  }), [statementItems]);
+
   const loadLvSnapshots = async () => {
     const years = Array.from(new Set([thisYear, typeof selectedYear === 'number' ? selectedYear : thisYear, Number(lvMonth.slice(0, 4))]));
     const lists = await Promise.all(years.map((y) => fetchLvSnapshots(y)));
@@ -408,6 +439,7 @@ export const Production = () => {
     if (!user) return;
     setSubmitting(true);
 
+    const keepsStatementAmount = !!editingId && editingOriginal?.source === 'statement' && keepStatementAmount;
     try {
         const basePayload = {
             managed_by: managedBy || closedBy || user.id, // Can be another user
@@ -418,6 +450,7 @@ export const Production = () => {
             category,
             sub_category: subCategory,
             start_date: startDate || null,
+            end_date: endDate || null,
             policing_date: policingDate || null,
             commission_received_date: commissionReceivedDate || null,
             payment_method: paymentMethod,
@@ -426,8 +459,9 @@ export const Production = () => {
             gross_premium: Number(grossPremium),
             commission_rate: Number(commissionRate),
             valuation_sum: valuationSum,
-            commission_amount: commissionAmount,
-            liability_rate: 0, // Stornohaftung wird nicht mehr einbehalten
+            commission_amount: keepsStatementAmount ? editingOriginal!.amount : commissionAmount,
+            amount_source: keepsStatementAmount ? 'statement' : 'calculated',
+            liability_rate: 0, // ungenutzt: die Stornoreserve (ca. 10 % bei Leben) kommt aus der Vermittlerabrechnung bzw. als Schätzung (lib/reserve.ts)
             status,
             cancelled_at: status === 'cancelled' ? (cancelledAt || format(new Date(), 'yyyy-MM-dd')) : null,
             cancel_reason: status === 'cancelled' ? (cancelReason || null) : null,
@@ -492,6 +526,8 @@ export const Production = () => {
 
   const resetForm = () => {
       setEditingId(null);
+      setEditingOriginal(null);
+      setKeepStatementAmount(true);
       setCustomerName('');
       setCustomerFirstname('');
       setPolicyNumber('');
@@ -503,6 +539,7 @@ export const Production = () => {
       setCancelReason('');
       setCancelNote('');
       setStartDate('');
+      setEndDate('');
       setPolicingDate('');
       setCommissionReceivedDate('');
       setNetPremium('');
@@ -523,9 +560,33 @@ export const Production = () => {
       // Reset category to defaults if needed
   };
 
+  // „Als Vertrag anlegen“ aus dem Abrechnungsabgleich: Formular vorbelegt öffnen, gespeichert wird erst per Klick
+  const openPrefilled = (p: EntryPrefill) => {
+      resetForm();
+      setCustomerName(p.customerName);
+      setPolicyNumber(p.policyNumber);
+      setCategory(p.category);
+      setSubCategory(p.subCategory);
+      setStartDate(p.startDate);
+      setPaymentMethod(p.paymentMethod);
+      setNetPremium(p.netPremium);
+      if (p.duration) setDuration(p.duration);
+      if (p.previous) {
+          // Nachfolger: als Ersatz des alten Vertrags (Lebenswerte nur auf den Mehrbeitrag, Courtage voll)
+          setIsReplacement(true);
+          setPrevPolicyNumber(p.previous.policyNumber);
+          setPrevNet(p.previous.net);
+          setPrevGross(p.previous.gross);
+          setPrevPaymentMethod(p.previous.paymentMethod);
+      }
+      setIsModalOpen(true);
+  };
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleEdit = (entry: any) => {
       setEditingId(entry.id);
+      setEditingOriginal({ amount: Number(entry.commission_amount || 0), source: entry.amount_source || 'calculated' });
+      setKeepStatementAmount(true);
       setSubmissionDate(entry.submission_date);
       setPolicyNumber(entry.policy_number || '');
       setCustomerName(entry.customer_name || '');
@@ -539,6 +600,7 @@ export const Production = () => {
       setCategory(entry.category);
       setSubCategory(entry.sub_category);
       setStartDate(entry.start_date || '');
+      setEndDate(entry.end_date || '');
       setPolicingDate(entry.policing_date || '');
       setCommissionReceivedDate(entry.commission_received_date || '');
       setPaymentMethod(entry.payment_method);
@@ -596,7 +658,11 @@ export const Production = () => {
   // Sach-Courtage: eigene Sachverträge, die im gewählten Jahr Raten haben (auch Folgejahre, bis zum Storno)
   const courtageYearSel = selectedYear === 'all' ? thisYear : selectedYear;
   const courtageEntries = entries.filter(e => e.user_id === user?.id && isCourtage(e.sub_category));
-  const courtageSummary = summarizeCourtage(courtageEntries, courtagePayouts, courtageYearSel);
+  const courtageSummary = summarizeCourtage(courtageEntries, courtagePayouts, courtageYearSel, new Date(), statementKeys);
+  // Courtage, die mit der Vermittlerabrechnung kam (KFZ nach „für die Zeit vom“, Bestandspflege nach Buchungsmonat)
+  const statementCourtage = statementItems
+      .filter(i => (i.kind === 'courtage' || i.kind === 'bestandspflege') && String(i.period_from || i.booking_month || '').startsWith(`${courtageYearSel}-`))
+      .reduce((sum, i) => sum + Math.round(Number(i.amount_paid) * 100), 0) / 100;
   const courtageOpenIds = new Set(courtageSummary.openIds);
   const courtagePaidIds = new Set(courtagePayouts.filter(p => p.year === courtageYearSel).map(p => p.entry_id));
 
@@ -645,7 +711,7 @@ export const Production = () => {
       }
       g.entries.push(e);
       g.count++;
-      if (e.status !== 'cancelled') {
+      if (countsAsActive(e)) {
           g.commission += Number(e.commission_amount || 0);
           g.lifeValues += Number(e.life_values || 0);
       }
@@ -660,15 +726,17 @@ export const Production = () => {
 
   // Bereiche mit Verträgen; die sechs klassischen Sparten bleiben immer sichtbar
   const categoryTiles = AREAS.map(t => {
-      const rows = baseEntries.filter(e => e.category === t.id && e.status !== 'cancelled');
+      const rows = baseEntries.filter(e => e.category === t.id && countsAsActive(e));
       return { id: t.id, label: t.label, amount: rows.reduce((a, e) => a + Number(e.commission_amount || 0), 0), count: rows.length };
   }).filter(t => t.count > 0 || ['life', 'health', 'property', 'car', 'legal', 'other'].includes(t.id) || t.id === filterCategory);
 
-  // Stornierte Verträge zählen nicht in Summen, Diagramme und Rangliste
-  const activeEntries = filteredEntries.filter(e => e.status !== 'cancelled');
+  // Stornierte Verträge zählen nicht in Summen, Diagramme und Rangliste (ein Nummernwechsel schon)
+  const activeEntries = filteredEntries.filter(e => countsAsActive(e));
   const cancelledCount = filteredEntries.length - activeEntries.length;
   const totalCommission = activeEntries.reduce((acc, curr) => acc + Number(curr.commission_amount || 0), 0);
   const totalLifeValues = activeEntries.reduce((acc, curr) => acc + Number(curr.life_values || 0), 0);
+  // Ausgezahlt vs. Stornoreserve (echte Werte aus der Abrechnung, sonst 10 % Schätzung bei Leben)
+  const commissionSplit = reserveSplit(activeEntries, statementItems);
 
   // Lebenswerte mit Monatslisten-Korrektur: nur sinnvoll für die eigene Gesamtsumme eines Jahres (ohne Filter)
   const canCorrectLv = viewMode === 'personal' && selectedYear !== 'all' && filterCategory === 'all' && !searchQuery && !onlyOpenCommission && !!user;
@@ -836,6 +904,9 @@ export const Production = () => {
                     <button type="button" className="btn-secondary" onClick={() => { setLvUserId(user?.id || ''); setLvModalOpen(true); }}>
                         <ListChecks className="h-4 w-4" /> LW-Stand
                     </button>
+                    <button type="button" className="btn-secondary" onClick={() => setStatementImportOpen(true)} title="Vermittlerabrechnungen (PDF) importieren">
+                        <UploadCloud className="h-4 w-4" /> Abrechnungen
+                    </button>
                     <MenuRoot as="div" className="relative">
                         <MenuButton className="btn-secondary">
                             <FileDown className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
@@ -866,7 +937,17 @@ export const Production = () => {
         />
 
         {viewMode === 'rates' ? (
-            <CommissionRates myRates={myRates} onSaved={(name, value) => setMyRates((m) => { const n = { ...m }; if (value === null) delete n[name]; else n[name] = value; return n; })} />
+            <CommissionRates myRates={myRates} onEntriesChanged={fetchEntries} onSaved={(name, value) => setMyRates((m) => { const n = { ...m }; if (value === null) delete n[name]; else n[name] = value; return n; })} />
+        ) : viewMode === 'reconcile' && user ? (
+            <StatementReconciliation
+                year={selectedYear === 'all' ? thisYear : selectedYear}
+                userId={user.id}
+                entries={entries}
+                onEntriesChanged={fetchEntries}
+                onCreateEntry={openPrefilled}
+                onOpenImport={() => setStatementImportOpen(true)}
+                reloadKey={statementsVersion}
+            />
         ) : viewMode === 'leaderboard' ? (
             <Leaderboard entries={leaderboardRows} profiles={profiles} snapshots={lvSnapshots} year={thisYear} userId={user?.id} />
         ) : (
@@ -883,6 +964,7 @@ export const Production = () => {
                         contractCount={activeEntries.length}
                         cancelledCount={cancelledCount}
                         forecast={forecast}
+                        split={commissionSplit}
                     />
                     <CourtagePanel
                         year={courtageYearSel}
@@ -892,6 +974,7 @@ export const Production = () => {
                         onMarkAllReceived={markAllCourtageReceived}
                         marking={markingCourtage}
                         loading={loading}
+                        viaStatement={statementCourtage}
                     />
                 </div>
 
@@ -971,8 +1054,8 @@ export const Production = () => {
                                                 <th className="sticky top-14 z-10 border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900"><span className="sr-only">Aktionen</span></th>
                                             </tr>
                                             {group.entries.map(entry => {
-                                                const st = STATUS_META[entry.status] || STATUS_META.submitted;
-                                                const cancelled = entry.status === 'cancelled';
+                                                const st = STATUS_META[isNumberChange(entry) ? 'number_change' : entry.status] || STATUS_META.submitted;
+                                                const cancelled = entry.status === 'cancelled' && !isNumberChange(entry);
                                                 const courtage = isCourtage(entry.sub_category);
                                                 const color = CATEGORY_COLORS[entry.category] || '#9AA39C';
                                                 const managerName = entry.manager?.full_name || entry.profiles?.full_name;
@@ -1002,7 +1085,7 @@ export const Production = () => {
                                                             </span>
                                                         </td>
                                                         <td>
-                                                            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', STATUS_PILL[entry.status] || STATUS_PILL.submitted)}>
+                                                            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', STATUS_PILL[isNumberChange(entry) ? 'submitted' : entry.status] || STATUS_PILL.submitted)}>
                                                                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                                                                 {st.label}
                                                             </span>
@@ -1069,9 +1152,9 @@ export const Production = () => {
                                         </div>
                                         <ul className="divide-y divide-gray-100 dark:divide-gray-700/70">
                                             {group.entries.map(entry => {
-                                                const st = STATUS_META[entry.status] || STATUS_META.submitted;
+                                                const st = STATUS_META[isNumberChange(entry) ? 'number_change' : entry.status] || STATUS_META.submitted;
                                                 const color = CATEGORY_COLORS[entry.category] || '#9AA39C';
-                                                const cancelled = entry.status === 'cancelled';
+                                                const cancelled = entry.status === 'cancelled' && !isNumberChange(entry);
                                                 return (
                                                     <li key={entry.id} className={cn(cancelled && 'opacity-55')}>
                                                         <button type="button" onClick={() => handleEdit(entry)} className="relative flex w-full items-start gap-3 py-3.5 pl-5 pr-4 text-left">
@@ -1079,7 +1162,7 @@ export const Production = () => {
                                                             <span className="min-w-0 flex-1">
                                                                 <span className={cn('block truncate text-[15px] font-semibold text-gray-900 dark:text-white', cancelled && 'line-through')}>{entry.customer_name}{entry.customer_firstname ? `, ${entry.customer_firstname}` : ''}</span>
                                                                 <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                                                                    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium', STATUS_PILL[entry.status] || STATUS_PILL.submitted)}>
+                                                                    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium', STATUS_PILL[isNumberChange(entry) ? 'submitted' : entry.status] || STATUS_PILL.submitted)}>
                                                                         <span className="h-1.5 w-1.5 rounded-full bg-current" />{st.label}
                                                                     </span>
                                                                     <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-gray-800 dark:text-gray-100" style={{ background: `${color}26` }}>
@@ -1174,7 +1257,7 @@ export const Production = () => {
                 <form id="production-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-5">
                     {/* Linke Seite: Eingaben */}
                     <div className="space-y-6 lg:col-span-3">
-                        <Field label="Versicherung / Produkt" htmlFor="pf-product" hint={`${categoryLabel(category)} · ${methodOf(formMethod).label}`}>
+                        <Field label="Versicherung / Produkt" htmlFor="pf-product" hint={`${categoryLabel(category)} · ${methodOf(formMethod).label} · ${myRates[subCategory] !== undefined ? 'Dein Satz' : 'Satz (Team-Standard)'}: ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(Number(commissionRate) || 0)} ${methodOf(formMethod).unit}`}>
                             <ProductPicker id="pf-product" value={subCategory} favorites={favoriteProducts} onChange={(p) => { setSubCategory(p.name); setCategory(p.area); setManualLvFactor(null); }} />
                         </Field>
 
@@ -1240,7 +1323,15 @@ export const Production = () => {
                             <Field label="Laufzeit in Jahren" htmlFor="pf-dur" hint={duration > maxYearsFor(subCategory) ? `Berechnet wird mit höchstens ${maxYearsFor(subCategory)} Jahren.` : undefined}>
                                 <input id="pf-dur" type="number" min={1} value={duration} onChange={e => setDuration(Number(e.target.value))} className="input tabular" />
                             </Field>
-                            <Field label="Beitrag netto" htmlFor="pf-net">
+                            <Field
+                                label="Beitrag netto"
+                                htmlFor="pf-net"
+                                hint={suggestedNet !== null && Math.abs(suggestedNet - (Number(netPremium) || 0)) >= 0.005 ? (
+                                    <button type="button" className="text-brand-600 hover:underline dark:text-brand-400" onClick={() => setNetPremium(suggestedNet)}>
+                                        Aus Brutto ohne {formTax} % Versicherungsteuer: {formatCurrency(suggestedNet)} übernehmen
+                                    </button>
+                                ) : undefined}
+                            >
                                 <div className="relative">
                                     <input id="pf-net" type="number" step="0.01" inputMode="decimal" value={netPremium} onChange={e => setNetPremium(e.target.value ? Number(e.target.value) : '')} className="input tabular pr-8" />
                                     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">€</span>
@@ -1331,6 +1422,7 @@ export const Production = () => {
                                     </select>
                                 </Field>
                                 <Field label="Vertragsbeginn" htmlFor="pf-start"><input id="pf-start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="input" /></Field>
+                                <Field label="Ablaufdatum" htmlFor="pf-end"><input id="pf-end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="input" /></Field>
                                 <Field label="Policiert am" htmlFor="pf-policed"><input id="pf-policed" type="date" value={policingDate} onChange={e => setPolicingDate(e.target.value)} className="input" /></Field>
                                 <Field label="Provision erhalten am" htmlFor="pf-received"><input id="pf-received" type="date" value={commissionReceivedDate} onChange={e => setCommissionReceivedDate(e.target.value)} className="input" /></Field>
                                 {editingId ? (
@@ -1367,13 +1459,31 @@ export const Production = () => {
                             <div>
                                 <p className="text-xs text-gray-500">Provision</p>
                                 <p className="tabular font-display text-3xl font-semibold text-gray-900 dark:text-white">{formatCurrency(commissionAmount)}</p>
+                                {editingOriginal && Math.abs(editingOriginal.amount - commissionAmount) >= 0.005 && (
+                                    editingOriginal.source === 'statement' ? (
+                                        <div className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                                            <p>{keepStatementAmount ? <>Gespeichert bleibt der Betrag aus der Abrechnung: <span className="tabular font-medium">{formatCurrency(editingOriginal.amount)}</span></> : <>Statt {formatCurrency(editingOriginal.amount)} aus der Abrechnung wird der berechnete Betrag gespeichert.</>}</p>
+                                            <label className="flex items-center gap-2">
+                                                <input type="checkbox" checked={!keepStatementAmount} onChange={(e) => setKeepStatementAmount(!e.target.checked)} />
+                                                Berechneten Betrag speichern
+                                            </label>
+                                        </div>
+                                    ) : (
+                                        <p className="tabular mt-1 text-xs text-gray-600 dark:text-gray-300">Bisher gespeichert {formatCurrency(editingOriginal.amount)} → neu {formatCurrency(commissionAmount)}</p>
+                                    )
+                                )}
                                 {formIsCourtage && (
                                     <p className="mt-1 text-xs text-gray-500">
-                                        {courtageRates} {courtageRates === 1 ? 'Rate' : 'Raten'} à {formatCurrency((Number(netPremium) || 0) * (Number(commissionRate) || 0) / 100)}, Auszahlung zum 31.12.
+                                        {courtageRates} {courtageRates === 1 ? 'Rate' : 'Raten'} à {formatCurrency((Number(netPremium) || 0) * (Number(commissionRate) || 0) / 100)}, {category === 'car' ? 'Auszahlung mit der Vermittlerabrechnung' : 'Auszahlung zum 31.12.'}
                                         {!startDate && paymentMethod !== 'one_time' && ' Ohne Vertragsbeginn wird das ganze Jahr gerechnet.'}
                                     </p>
                                 )}
                             </div>
+                            {formWarnings.length > 0 && (
+                                <ul className="space-y-1.5 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" aria-label="Hinweise zur Eingabe">
+                                    {formWarnings.map(w => <li key={w} className="flex gap-1.5"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{w}</li>)}
+                                </ul>
+                            )}
                             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-brand-100 pt-4 text-sm dark:border-brand-900">
                                 <div>
                                     <dt className="text-xs text-gray-500">{formMethod === 'promille_sum' ? 'Satz (Promille)' : formMethod === 'monthly_multiple' ? 'Monatsbeiträge' : formMethod === 'fixed' ? 'Fester Betrag (€)' : 'Satz (Prozent)'}</dt>
@@ -1508,6 +1618,10 @@ export const Production = () => {
             confirmText="Löschen"
             isDestructive
         />
+
+        {user && (
+            <StatementImport isOpen={statementImportOpen} onClose={() => setStatementImportOpen(false)} userId={user.id} agencyNumber={profile?.agency_number} onImported={() => setStatementsVersion((v) => v + 1)} />
+        )}
 
         {yearReview && (
             <YearReview open={reviewOpen} onClose={() => setReviewOpen(false)} review={yearReview} name={profile?.full_name || user?.email || ''} />
