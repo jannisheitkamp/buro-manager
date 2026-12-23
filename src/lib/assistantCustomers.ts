@@ -3,6 +3,7 @@
 import { addYears, differenceInCalendarDays, differenceInYears, format, startOfDay } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { customerGaps, GAP_GROUP_LABELS, type GapRule } from '@/lib/gaps';
 import { loadProducts, productByName } from '@/lib/products';
 import { upcomingDeadlines } from '@/lib/followups';
@@ -61,9 +62,9 @@ type Data = { customers: C[]; entries: E[]; existing: X[]; rules: GapRule[]; peo
 
 async function loadData(): Promise<Data> {
   const [c, e, x, r, p] = await Promise.all([
-    supabase.from('customers').select('id, created_by, last_name, first_name, birth_date, phone, email, customer_type, occupation, marital_status, children, housing, vehicles, pets, employees'),
-    supabase.from('production_entries').select('id, customer_id, user_id, managed_by, status, category, sub_category, start_date, customer_name, customer_firstname, policy_number'),
-    supabase.from('customer_contracts').select('id, customer_id, created_by, category, sub_category, start_date, end_date, main_due, policy_number'),
+    fetchAll((a, b) => supabase.from('customers').select('id, created_by, last_name, first_name, birth_date, phone, email, customer_type, occupation, marital_status, children, housing, vehicles, pets, employees').order('id').range(a, b)),
+    fetchAll((a, b) => supabase.from('production_entries').select('id, customer_id, user_id, managed_by, status, category, sub_category, start_date, customer_name, customer_firstname, policy_number').order('id').range(a, b)),
+    fetchAll((a, b) => supabase.from('customer_contracts').select('id, customer_id, created_by, category, sub_category, start_date, end_date, main_due, policy_number').order('id').range(a, b)),
     supabase.from('gap_rules').select('*'),
     supabase.from('profiles').select('id, boss_id, is_vocational_student'),
     loadProducts(),
