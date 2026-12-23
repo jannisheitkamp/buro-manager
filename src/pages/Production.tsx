@@ -29,7 +29,8 @@ import { CommissionRates } from '@/components/Production/CommissionRates';
 import { Leaderboard } from '@/components/Production/Leaderboard';
 import { YearReview } from '@/components/Production/YearReview';
 import { buildYearReview } from '@/lib/yearReview';
-import { extractPdfText } from '@/utils/extractPdfText';
+import { extractPdfLines, extractPdfText } from '@/utils/extractPdfText';
+import { matchAgency, parseApplicationLines } from '@/utils/applicationParser';
 import { parseContractFromText } from '@/utils/pdfParser';
 import { CATEGORY_COLORS } from '@/lib/chartTheme';
 import { correctedMonthlyLv, computedMonthlyLv, fetchLvSnapshots, sumUntil, type LvSnapshot } from '@/lib/lifeValues';
@@ -155,7 +156,10 @@ export const Production = () => {
               }
 
               const parsed = parseContractFromText(extractedText);
+              // Antrag: Werte über Beschriftung und Position aus allen Seiten (nur lokal im Browser)
+              const app = parseApplicationLines(await extractPdfLines(fileToAnalyze).catch(() => []));
               const hasAny =
+                  Object.keys(app).length > 0 ||
                   Boolean(parsed.customer_name) ||
                   Boolean(parsed.customer_firstname) ||
                   Boolean(parsed.policy_number) ||
@@ -177,6 +181,24 @@ export const Production = () => {
               if (parsed.sub_category) setSubCategory(parsed.sub_category);
               if (parsed.net_premium !== undefined) setNetPremium(parsed.net_premium);
               if (parsed.payment_method) setPaymentMethod(parsed.payment_method);
+              if (app.gross_premium !== undefined) setGrossPremium(app.gross_premium);
+              if (app.net_premium !== undefined) setNetPremium(app.net_premium);
+              if (app.payment_method) setPaymentMethod(app.payment_method);
+              if (app.start_date) setStartDate(app.start_date);
+              if (app.end_date) setEndDate(app.end_date);
+              if (app.duration) setDuration(app.duration);
+              if (app.submission_date) setSubmissionDate(app.submission_date);
+              // Abschluss/Betreuung getrennt über die Vermittlernummer (nie die Inkassostelle)
+              const unknown: string[] = [];
+              const person = (n: string | undefined, label: string, set: (v: string) => void) => {
+                  if (!n) return;
+                  const id = matchAgency(n, profiles);
+                  if (id) set(id);
+                  else unknown.push(`${label} ${n}`);
+              };
+              person(app.closer_number, 'Abschlussstelle', setClosedBy);
+              person(app.advisor_number, 'Betreuungsstelle', setManagedBy);
+              if (unknown.length) toast(`Keiner Person zugeordnet: ${unknown.join(', ')}. Bitte von Hand wählen.`);
               return;
           }
 
