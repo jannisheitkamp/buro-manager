@@ -3,6 +3,7 @@ import { Avatar, PageHeader, IconButton, Segmented, EmptyState } from '@/compone
 import { CountUp, HeroPanel } from '@/components/ui/hero';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
+import { formatRole } from '@/lib/roles';
 import { PROFILE_COLUMNS } from '@/lib/profiles';
 import { Profile, UserStatus } from '@/types';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -16,7 +17,6 @@ import { format } from 'date-fns';
 
 // Feste Rollen; Gruppen (gruppe_...) legt der Admin selbst an
 const BASE_ROLES = ['admin', 'employee', 'selbststaendig'];
-const ROLE_LABELS: Record<string, string> = { admin: 'Admin', employee: 'Mitarbeiter', selbststaendig: 'Selbstständig' };
 const slugGroup = (name: string) =>
   'gruppe_' + name.trim().toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
@@ -193,8 +193,6 @@ export const Directory = () => {
     );
   };
 
-  const formatRole = (role: string) =>
-    ROLE_LABELS[role] || role.replace(/^gruppe_/, 'Gruppe ').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 
   const groupRoles = Array.from(new Set([...profiles.flatMap(p => p.roles || []), ...selectedRoles].filter(r => r.startsWith('gruppe_')))).sort();
   const roleOptions = [...BASE_ROLES, ...groupRoles];

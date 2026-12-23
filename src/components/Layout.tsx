@@ -195,12 +195,12 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 
   return (
     <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-gray-50/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.06] dark:bg-gray-900/85">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-0 px-3 sm:gap-2 sm:px-6 lg:px-8">
         <button type="button" onClick={onOpenMenu} className="btn-icon -ml-2 lg:hidden" aria-label="Menü öffnen">
           <Menu className="h-5 w-5" />
         </button>
 
-        <p className="min-w-0 flex-1 truncate font-display text-[1.0625rem] font-semibold text-gray-900 dark:text-white">{current?.name || group?.label || 'Konto'}</p>
+        <p className="min-w-0 flex-1 truncate font-display text-[0.9375rem] font-semibold text-gray-900 dark:text-white sm:text-[1.0625rem]">{current?.name || group?.label || 'Konto'}</p>
 
         <button
           type="button"
@@ -238,7 +238,7 @@ const Topbar = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
         <button type="button" onClick={toggleTheme} className="btn-icon" aria-label={isDark ? 'Hell' : 'Dunkel'} title={isDark ? 'Helles Design' : 'Dunkles Design'}>
           {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
         </button>
-        <div className="ml-1">
+        <div className="ml-0.5 sm:ml-1">
           <UserMenu />
         </div>
       </div>
