@@ -344,7 +344,7 @@ export const Customers = () => {
 
       <div className={cn('grid gap-6', birthdays.length > 0 && 'lg:grid-cols-[1fr_20rem]')}>
         {/* Fristen */}
-        <section aria-labelledby="deadlines-title" className="card overflow-hidden">
+        <section aria-labelledby="deadlines-title" className="card self-start overflow-hidden">
           <div className={cn('flex items-center justify-between gap-3 px-5 py-4 sm:px-6', deadlinesOpen && 'border-b border-gray-100 dark:border-gray-700')}>
             <h2 id="deadlines-title" className="min-w-0 flex-1">
               <button type="button" onClick={toggleDeadlines} aria-expanded={deadlinesOpen} aria-controls="deadlines-list" className="flex w-full items-center gap-2 text-left font-display text-lg font-semibold text-gray-900 dark:text-white">

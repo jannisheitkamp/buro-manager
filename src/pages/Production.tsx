@@ -68,6 +68,13 @@ const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 
 const categoryLabel = areaLabel;
 
+const HEADER = {
+  personal: { title: 'Produktion', description: 'Verträge erfassen, Provision und Lebenswerte im Blick behalten.' },
+  leaderboard: { title: 'Rangliste', description: 'Provision und Lebenswerte im Team, nach Monat, Jahr oder gesamt.' },
+  rates: { title: 'Provisionssätze', description: 'Deine Sätze je Produkt und die Standards des Teams.' },
+  reconcile: { title: 'Abrechnungsabgleich', description: 'Vermittlerabrechnungen mit deinen erfassten Verträgen vergleichen.' },
+} as const;
+
 export const Production = () => {
   const { user, profile } = useStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -940,31 +947,44 @@ export const Production = () => {
       await exportProductionPdf(list, { person: profile?.full_name || user?.email || '', category: filterCategory });
   };
 
+  // Kopf je Ansicht: Rangliste und Sätze brauchen die Knöpfe der Produktionsliste nicht
+  const yearSelect = (
+      <select
+          aria-label="Jahr"
+          value={String(selectedYear)}
+          onChange={(e) => setSelectedYear(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+          className="input w-auto py-2"
+      >
+          {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
+          <option value="all">Alle Jahre</option>
+      </select>
+  );
+  const importButton = (
+      <button type="button" className="btn-secondary" onClick={() => setStatementImportOpen(true)} title="Vermittlerabrechnungen (PDF) importieren">
+          <UploadCloud className="h-4 w-4" /> Abrechnungen
+      </button>
+  );
+
   return (
     <div className="space-y-6">
         <PageHeader
-            title="Produktion"
-            description="Verträge erfassen, Provision und Lebenswerte im Blick behalten."
-            actions={
+            title={HEADER[viewMode].title}
+            description={HEADER[viewMode].description}
+            actions={viewMode === 'leaderboard' || viewMode === 'rates' ? undefined : viewMode === 'reconcile' ? (
                 <>
-                    <select
-                        aria-label="Jahr"
-                        value={String(selectedYear)}
-                        onChange={(e) => setSelectedYear(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-                        className="input w-auto py-2"
-                    >
-                        {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
-                        <option value="all">Alle Jahre</option>
-                    </select>
+                    {yearSelect}
+                    {importButton}
+                </>
+            ) : (
+                <>
+                    {yearSelect}
                     <button type="button" className="btn-secondary" onClick={() => setReviewOpen(true)} disabled={loading} title="Dein Jahr im Antragsbuch">
                         <Sparkles className="h-4 w-4" /> Rückblick {selectedYear === 'all' ? thisYear : selectedYear}
                     </button>
                     <button type="button" className="btn-secondary" onClick={() => { setLvUserId(user?.id || ''); setLvModalOpen(true); }}>
                         <ListChecks className="h-4 w-4" /> LW-Stand
                     </button>
-                    <button type="button" className="btn-secondary" onClick={() => setStatementImportOpen(true)} title="Vermittlerabrechnungen (PDF) importieren">
-                        <UploadCloud className="h-4 w-4" /> Abrechnungen
-                    </button>
+                    {importButton}
                     <MenuRoot as="div" className="relative">
                         <MenuButton className="btn-secondary">
                             <FileDown className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
@@ -991,7 +1011,7 @@ export const Production = () => {
                         Vertrag erfassen
                     </Button>
                 </>
-            }
+            )}
         />
 
         {viewMode === 'rates' ? (
