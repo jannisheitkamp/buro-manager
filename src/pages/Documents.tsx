@@ -404,7 +404,7 @@ export function Documents() {
               {doc.shares && doc.shares.length > 0 && (
                 <div className="flex -space-x-2">
                   {doc.shares.slice(0, 3).map((share) => (
-                    <div key={share.id} className="w-6 h-6 rounded-full border-2 border-white dark:border-gray-800 bg-gray-200 overflow-hidden" title={share.profile?.full_name || 'User'}>
+                    <div key={share.user_id} className="w-6 h-6 rounded-full border-2 border-white dark:border-gray-800 bg-gray-200 overflow-hidden" title={share.profile?.full_name || 'User'}>
                       {share.profile?.avatar_url ? (
                         <img src={share.profile.avatar_url} alt="" className="w-full h-full object-cover" />
                       ) : (
