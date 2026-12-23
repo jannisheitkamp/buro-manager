@@ -282,9 +282,7 @@ function AssignModal({ item, userId, onClose, onDone }: { item: InboxItem | null
       toast.success('Zugeordnet');
       onDone(item.id);
     } catch (e) {
-      const msg = (e as Error).message;
-      // Zugeordnet, nur das Entfernen aus dem Eingang schlug fehl: nicht als Fehlschlag melden
-      toast.error(msg.startsWith('Zugeordnet') ? msg : `Zuordnen fehlgeschlagen: ${msg}`);
+      toast.error(`Zuordnen fehlgeschlagen: ${(e as Error).message}`);
     } finally {
       setSaving(false);
     }
