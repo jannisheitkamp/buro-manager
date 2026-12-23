@@ -19,7 +19,7 @@ import { CourtagePanel } from '@/components/Production/CourtagePanel';
 import { StatementImport } from '@/components/Production/StatementImport';
 import { StatementReconciliation, type EntryPrefill } from '@/components/Production/StatementReconciliation';
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
-import { CANCEL_REASONS, stornoStats } from '@/lib/storno';
+import { CANCEL_REASONS, countsAsActive, isNumberChange, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
 import { reserveSplit } from '@/lib/reserve';
 import { insuranceTaxRate, netFromGross, plausibilityWarnings } from '@/lib/plausibility';
@@ -52,6 +52,8 @@ const STATUS_META: Record<string, { label: string; tone: 'info' | 'success' | 'd
   submitted: { label: 'Eingereicht', tone: 'info' },
   policed: { label: 'Policiert', tone: 'success' },
   cancelled: { label: 'Storniert', tone: 'danger' },
+  // Nummern-/Gesellschaftswechsel: beendet, aber kein Storno
+  number_change: { label: 'Gewechselt', tone: 'info' },
 };
 
 const STATUS_PILL: Record<string, string> = {
@@ -569,6 +571,14 @@ export const Production = () => {
       setPaymentMethod(p.paymentMethod);
       setNetPremium(p.netPremium);
       if (p.duration) setDuration(p.duration);
+      if (p.previous) {
+          // Nachfolger: als Ersatz des alten Vertrags (Lebenswerte nur auf den Mehrbeitrag, Courtage voll)
+          setIsReplacement(true);
+          setPrevPolicyNumber(p.previous.policyNumber);
+          setPrevNet(p.previous.net);
+          setPrevGross(p.previous.gross);
+          setPrevPaymentMethod(p.previous.paymentMethod);
+      }
       setIsModalOpen(true);
   };
 
@@ -701,7 +711,7 @@ export const Production = () => {
       }
       g.entries.push(e);
       g.count++;
-      if (e.status !== 'cancelled') {
+      if (countsAsActive(e)) {
           g.commission += Number(e.commission_amount || 0);
           g.lifeValues += Number(e.life_values || 0);
       }
@@ -716,12 +726,12 @@ export const Production = () => {
 
   // Bereiche mit Verträgen; die sechs klassischen Sparten bleiben immer sichtbar
   const categoryTiles = AREAS.map(t => {
-      const rows = baseEntries.filter(e => e.category === t.id && e.status !== 'cancelled');
+      const rows = baseEntries.filter(e => e.category === t.id && countsAsActive(e));
       return { id: t.id, label: t.label, amount: rows.reduce((a, e) => a + Number(e.commission_amount || 0), 0), count: rows.length };
   }).filter(t => t.count > 0 || ['life', 'health', 'property', 'car', 'legal', 'other'].includes(t.id) || t.id === filterCategory);
 
-  // Stornierte Verträge zählen nicht in Summen, Diagramme und Rangliste
-  const activeEntries = filteredEntries.filter(e => e.status !== 'cancelled');
+  // Stornierte Verträge zählen nicht in Summen, Diagramme und Rangliste (ein Nummernwechsel schon)
+  const activeEntries = filteredEntries.filter(e => countsAsActive(e));
   const cancelledCount = filteredEntries.length - activeEntries.length;
   const totalCommission = activeEntries.reduce((acc, curr) => acc + Number(curr.commission_amount || 0), 0);
   const totalLifeValues = activeEntries.reduce((acc, curr) => acc + Number(curr.life_values || 0), 0);
@@ -1044,8 +1054,8 @@ export const Production = () => {
                                                 <th className="sticky top-14 z-10 border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900"><span className="sr-only">Aktionen</span></th>
                                             </tr>
                                             {group.entries.map(entry => {
-                                                const st = STATUS_META[entry.status] || STATUS_META.submitted;
-                                                const cancelled = entry.status === 'cancelled';
+                                                const st = STATUS_META[isNumberChange(entry) ? 'number_change' : entry.status] || STATUS_META.submitted;
+                                                const cancelled = entry.status === 'cancelled' && !isNumberChange(entry);
                                                 const courtage = isCourtage(entry.sub_category);
                                                 const color = CATEGORY_COLORS[entry.category] || '#9AA39C';
                                                 const managerName = entry.manager?.full_name || entry.profiles?.full_name;
@@ -1075,7 +1085,7 @@ export const Production = () => {
                                                             </span>
                                                         </td>
                                                         <td>
-                                                            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', STATUS_PILL[entry.status] || STATUS_PILL.submitted)}>
+                                                            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', STATUS_PILL[isNumberChange(entry) ? 'submitted' : entry.status] || STATUS_PILL.submitted)}>
                                                                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                                                                 {st.label}
                                                             </span>
@@ -1142,9 +1152,9 @@ export const Production = () => {
                                         </div>
                                         <ul className="divide-y divide-gray-100 dark:divide-gray-700/70">
                                             {group.entries.map(entry => {
-                                                const st = STATUS_META[entry.status] || STATUS_META.submitted;
+                                                const st = STATUS_META[isNumberChange(entry) ? 'number_change' : entry.status] || STATUS_META.submitted;
                                                 const color = CATEGORY_COLORS[entry.category] || '#9AA39C';
-                                                const cancelled = entry.status === 'cancelled';
+                                                const cancelled = entry.status === 'cancelled' && !isNumberChange(entry);
                                                 return (
                                                     <li key={entry.id} className={cn(cancelled && 'opacity-55')}>
                                                         <button type="button" onClick={() => handleEdit(entry)} className="relative flex w-full items-start gap-3 py-3.5 pl-5 pr-4 text-left">
@@ -1152,7 +1162,7 @@ export const Production = () => {
                                                             <span className="min-w-0 flex-1">
                                                                 <span className={cn('block truncate text-[15px] font-semibold text-gray-900 dark:text-white', cancelled && 'line-through')}>{entry.customer_name}{entry.customer_firstname ? `, ${entry.customer_firstname}` : ''}</span>
                                                                 <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                                                                    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium', STATUS_PILL[entry.status] || STATUS_PILL.submitted)}>
+                                                                    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium', STATUS_PILL[isNumberChange(entry) ? 'submitted' : entry.status] || STATUS_PILL.submitted)}>
                                                                         <span className="h-1.5 w-1.5 rounded-full bg-current" />{st.label}
                                                                     </span>
                                                                     <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-gray-800 dark:text-gray-100" style={{ background: `${color}26` }}>

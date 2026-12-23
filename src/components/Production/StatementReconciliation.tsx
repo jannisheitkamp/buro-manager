@@ -6,8 +6,9 @@ import { Button, EmptyState, Field } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { isCourtage } from '@/lib/courtage';
 import { ledgerTotals } from '@/lib/statementParser';
-import { openPoints, reconcile, type RecEntry, type RecItem, type RecPosting, type RecRow, type RecStatement } from '@/lib/reconcile';
+import { MISSING_RATE_GRACE_DAYS, openPoints, reconcile, type RecEntry, type RecItem, type RecPosting, type RecRow, type RecStatement } from '@/lib/reconcile';
 import { cn } from '@/utils/cn';
+import { NUMBER_CHANGE_REASON } from '@/lib/storno';
 
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const num = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -24,6 +25,8 @@ export type EntryPrefill = {
   paymentMethod: string;
   netPremium: number | '';
   duration: number | null;
+  /** Nachfolger: Daten des alten Vertrags für den Ersatzantrag */
+  previous?: { policyNumber: string; net: number | ''; gross: number | ''; paymentMethod: string };
 };
 
 type Props = {
@@ -40,7 +43,8 @@ type Props = {
 type Pending =
   | { kind: 'received'; row: RecRow; date: string }
   | { kind: 'amount'; row: RecRow; takePayment: boolean; takeDuration: boolean; takeRate: boolean }
-  | { kind: 'status'; row: RecRow; status: 'open' | 'stock' | 'ignored' };
+  | { kind: 'status'; row: RecRow; status: 'open' | 'stock' | 'ignored' }
+  | { kind: 'successor'; row: RecRow };
 
 const ITEM_COLS =
   'id, statement_id, booking_no, policy_norm, policy_raw, customer_raw, line, kind, trigger, return_reason, payment_method, start_date, period_from, period_to, plate, duration_years, yearly_premium, courtage_base, courtage_rate, company_code, amount_paid, amount_reserve, entry_id, status, tariffs';
@@ -97,6 +101,7 @@ export const StatementReconciliation = ({ year, userId, entries, onEntriesChange
   const totals = useMemo(() => ledgerTotals(statements.flatMap((s) => s.extracts.filter((e) => e.date.startsWith(`${year}-`)))), [statements, year]);
   const open = openPoints(rows);
 
+  const missing = rows.filter((r) => r.missingRate);
   const groups: { id: RecRow['group']; title: string; hint: string }[] = [
     { id: 'diff', title: 'Abweichung', hint: 'Buch und Abrechnung unterscheiden sich' },
     { id: 'statement_only', title: 'Nur in Abrechnung', hint: 'Posten ohne passenden Vertrag im Buch' },
@@ -117,6 +122,13 @@ export const StatementReconciliation = ({ year, userId, entries, onEntriesChange
       if (pending.takeDuration && s.duration) patch.duration = s.duration;
       if (pending.takeRate && s.rate) patch.commission_rate = s.rate;
       ({ error } = await supabase.from('production_entries').update(patch).eq('id', pending.row.entry!.id));
+    } else if (pending.kind === 'successor') {
+      // Alter Vertrag: beendet zum Wegfalldatum, Grund Nummernwechsel (kein Storno, bleibt in Summe und Lebenswerten)
+      const s = pending.row.successorOf!;
+      ({ error } = await supabase
+        .from('production_entries')
+        .update({ status: 'cancelled', cancelled_at: s.lossDate, cancel_reason: NUMBER_CHANGE_REASON })
+        .eq('id', s.entry.id));
     } else {
       const ids = pending.row.postings.map((p) => p.id);
       ({ error } = await supabase.from('commission_items').update({ status: pending.status }).in('id', ids));
@@ -129,6 +141,14 @@ export const StatementReconciliation = ({ year, userId, entries, onEntriesChange
     toast.success('Gespeichert');
     if (pending.kind === 'status') load();
     else onEntriesChanged();
+    if (pending.kind === 'successor') {
+      // Danach den neuen Vertrag vorbelegt öffnen; gespeichert wird er erst per Klick
+      const old = pending.row.successorOf!.entry;
+      onCreateEntry({
+        ...prefillFor(pending.row),
+        previous: { policyNumber: old.policy_number || '', net: old.net_premium ?? '', gross: old.gross_premium ?? '', paymentMethod: old.payment_method || 'yearly' },
+      });
+    }
     setPending(null);
   };
 
@@ -163,6 +183,28 @@ export const StatementReconciliation = ({ year, userId, entries, onEntriesChange
         </dl>
       </section>
 
+      {!loading && missing.length > 0 && (
+        <section className="card overflow-hidden">
+          <header className="flex items-baseline justify-between gap-3 border-b border-gray-100 px-5 py-3 dark:border-gray-700/60">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Erwartete Rate fehlt <span className="font-normal text-gray-400">{missing.length}</span></h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Folgerate {MISSING_RATE_GRACE_DAYS} Tage nach Fälligkeit noch nicht abgerechnet</p>
+          </header>
+          <ul className="divide-y divide-gray-100 dark:divide-gray-700/60">
+            {missing.map((r) => (
+              <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 dark:text-white">{entryName(r)} <span className="tabular text-xs font-normal text-gray-500">{r.policyNorm}</span></span>
+                <span className="text-xs text-gray-600 dark:text-gray-300">
+                  fällig seit {day(r.missingRate!.dueOn)}
+                  {r.handled === 'stock' && ' · Bestand'}
+                  {(() => { const last = r.postings.filter((p) => p.period_to).at(-1); return last ? ` · zuletzt ${eur.format(Number(last.amount_paid))} ${PAYMENT_LABEL[last.payment_method || ''] || ''}` : ''; })()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {loading ? (
         <div className="card flex items-center justify-center p-10 text-gray-400"><Loader2 className="h-5 w-5 animate-spin" /></div>
       ) : (
@@ -186,6 +228,7 @@ export const StatementReconciliation = ({ year, userId, entries, onEntriesChange
                     onAmount={() => setPending({ kind: 'amount', row: r, takePayment: false, takeDuration: false, takeRate: false })}
                     onStatus={(status) => setPending({ kind: 'status', row: r, status })}
                     onCreate={() => onCreateEntry(prefillFor(r))}
+                    onSuccessor={() => setPending({ kind: 'successor', row: r })}
                   />
                 ))}
               </ul>
@@ -217,7 +260,7 @@ const BOOK_NOTE: Record<string, string> = {
   overdue: 'Policiert, aber seit über 60 Tagen kein Beleg',
 };
 
-const RowView = ({ row: r, expanded, onToggle, onReceived, onAmount, onStatus, onCreate }: {
+const RowView = ({ row: r, expanded, onToggle, onReceived, onAmount, onStatus, onCreate, onSuccessor }: {
   row: RecRow;
   expanded: boolean;
   onToggle: () => void;
@@ -225,6 +268,7 @@ const RowView = ({ row: r, expanded, onToggle, onReceived, onAmount, onStatus, o
   onAmount: () => void;
   onStatus: (s: 'open' | 'stock' | 'ignored') => void;
   onCreate: () => void;
+  onSuccessor: () => void;
 }) => {
   const tone = r.group === 'match' ? 'text-emerald-600 dark:text-emerald-400' : r.group === 'diff' && !r.minor ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400';
   const Icon = r.group === 'match' ? CheckCircle2 : r.group === 'diff' && !r.minor ? AlertTriangle : CircleDashed;
@@ -256,6 +300,12 @@ const RowView = ({ row: r, expanded, onToggle, onReceived, onAmount, onStatus, o
             {r.notReceived.paidOutOn ? `, ausgezahlt am ${day(r.notReceived.paidOutOn)}` : ''}. Im Buch noch nicht als erhalten markiert.
           </p>
         )}
+        {r.successorOf && (
+          <p className="text-gray-600 dark:text-gray-300">
+            Vermutlich Nachfolger von {r.successorOf.entry.customer_name}{r.successorOf.entry.policy_number ? ` (${r.successorOf.entry.policy_number})` : ''}: gleiches Kennzeichen, dort Risikowegfall ab {day(r.successorOf.lossDate)}.
+          </p>
+        )}
+        {r.missingRate && <p className="text-amber-700 dark:text-amber-400">Folgerate fällig seit {day(r.missingRate.dueOn)}, noch nicht abgerechnet</p>}
         {r.handled && <p className="text-gray-500 dark:text-gray-400">{r.handled === 'stock' ? 'Als Bestand markiert' : 'Ignoriert'} (bleibt in den Summen)</p>}
       </div>
 
@@ -266,6 +316,7 @@ const RowView = ({ row: r, expanded, onToggle, onReceived, onAmount, onStatus, o
         {r.group === 'diff' && !r.minor && <Button size="sm" variant="secondary" onClick={onAmount}>Betrag aus Abrechnung übernehmen</Button>}
         {r.group === 'statement_only' && !r.handled && (
           <>
+            {r.successorOf && <Button size="sm" variant="secondary" onClick={onSuccessor}>Nachfolger von {r.successorOf.entry.policy_number || 'Vorvertrag'}</Button>}
             <Button size="sm" variant="secondary" icon={FilePlus2} onClick={onCreate}>Als Vertrag anlegen</Button>
             <Button size="sm" variant="ghost" onClick={() => onStatus('stock')}>Bestand</Button>
             <Button size="sm" variant="ghost" onClick={() => onStatus('ignored')}>Ignorieren</Button>
@@ -376,6 +427,19 @@ const ConfirmDialog = ({ pending, setPending, onConfirm, saving }: { pending: Pe
         <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
           Der Betrag wird als „aus Abrechnung“ gemerkt und bei einer späteren Neuberechnung nicht überschrieben. Lebenswerte bleiben unverändert.
         </p>
+      </Modal>
+    );
+  }
+
+  if (pending.kind === 'successor') {
+    const s = pending.row.successorOf!;
+    return (
+      <Modal isOpen onClose={() => setPending(null)} title="Als Nachfolger übernehmen" description={`${s.entry.policy_number || 'Vorvertrag'} → ${pending.row.policyNorm}`} size="md" footer={footer}>
+        <ul className="list-disc space-y-1.5 pl-5 text-sm text-gray-600 dark:text-gray-300">
+          <li>Der alte Vertrag {s.entry.policy_number} endet am {day(s.lossDate)} mit dem Grund „{NUMBER_CHANGE_REASON}“.</li>
+          <li>Er zählt nicht in die Stornoquote und behält Provision und Lebenswerte. Courtage läuft nur bis zum {day(s.lossDate)}.</li>
+          <li>Danach öffnet sich „Vertrag erfassen“ für {pending.row.policyNorm}, vorbelegt als Ersatz des alten Vertrags. Gespeichert wird er erst, wenn du dort speicherst.</li>
+        </ul>
       </Modal>
     );
   }

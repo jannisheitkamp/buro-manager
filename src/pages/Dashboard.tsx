@@ -30,6 +30,7 @@ import { isOfficeClosed, matchesPerson, useReceptionPlan } from '@/lib/reception
 import { cn } from '@/utils/cn';
 import { displayName, useCustomerDirectory } from '@/components/customers/useCustomerDirectory';
 import { CustomerBrief } from '@/components/customers/CustomerBrief';
+import { countsAsActive } from '@/lib/storno';
 
 /* ------------------------------------------------------------------ */
 /* Typen                                                               */
@@ -287,7 +288,7 @@ export const Dashboard = () => {
         supabase.from('calendar_events').select('id, title, location, start_time, customer_id').gte('start_time', dayStart.toISOString()).lte('start_time', dayEnd.toISOString()).order('start_time'),
         supabase.from('posts').select('id, title, content, created_at, profiles(full_name)').order('created_at', { ascending: false }).limit(2),
         supabase.from('phone_calls').select('id, caller_number, notes, created_at, user_id').eq('status', 'missed').gte('created_at', twoDaysAgo),
-        supabase.from('production_entries').select('commission_amount, life_values, submission_date, status').eq('user_id', user.id).gte('submission_date', yearStart),
+        supabase.from('production_entries').select('commission_amount, life_values, submission_date, status, cancel_reason').eq('user_id', user.id).gte('submission_date', yearStart),
         supabase
           .from('call_logs')
           .select('id, customer_name, phone_number, follow_up_date, follow_up_time, notes')
@@ -359,7 +360,7 @@ export const Dashboard = () => {
 
       // Produktion (stornierte Verträge zählen nicht)
       const monthKey = format(new Date(), 'yyyy-MM');
-      const prod = (prodRes.data || []).filter((e) => e.status !== 'cancelled');
+      const prod = (prodRes.data || []).filter((e) => countsAsActive(e));
       const sum = (rows: typeof prod, key: 'commission_amount' | 'life_values') => rows.reduce((acc, r) => acc + Number(r[key] || 0), 0);
       const monthRows = prod.filter((e) => String(e.submission_date).startsWith(monthKey));
       const me = profilesRes.data?.find((p) => p.id === user.id);

@@ -1,5 +1,6 @@
 // Abgleich Vermittlerabrechnung ↔ Produktionsbuch (rein funktional, ohne React und Supabase).
 import { normalizePolicy, sumCents, type Extract } from './statementParser';
+import { isNumberChange } from './storno';
 import type { CommissionItem, ProductionEntry } from '@/types';
 
 /** Ab dieser Differenz (in €) ist es eine echte Abweichung, darunter „passt“. */
@@ -12,6 +13,10 @@ export const BOOK_ONLY_GRACE_DAYS = 60;
 export const KFZ_COURTAGE_RATES: Record<string, number> = { '02': 3, '05': 2.5, '13': 2.5 };
 /** Versicherungsteuer, mit der ein Brutto-statt-Netto-Fehler erkannt wird. */
 export const DEFAULT_INSURANCE_TAX = 0.19;
+/** So viele Tage nach Fälligkeit (Ende der letzten bezahlten Periode) darf die Folgerate fehlen */
+export const MISSING_RATE_GRACE_DAYS = 14;
+/** Höchstabstand zwischen Risikowegfall (alt) und Neuzugang (neu) für einen Nachfolger-Vorschlag */
+export const SUCCESSOR_MAX_DAYS = 31;
 
 export type RecItem = Pick<
   CommissionItem,
@@ -23,9 +28,9 @@ export type RecStatement = { id: string; statement_date: string; extracts: Extra
 export type RecEntry = Pick<
   ProductionEntry,
   | 'id' | 'user_id' | 'policy_number' | 'customer_name' | 'customer_firstname' | 'category' | 'sub_category' | 'status'
-  | 'submission_date' | 'policing_date' | 'start_date' | 'payment_method' | 'duration' | 'net_premium' | 'commission_rate'
+  | 'submission_date' | 'policing_date' | 'start_date' | 'payment_method' | 'duration' | 'net_premium' | 'gross_premium' | 'commission_rate'
   | 'commission_amount' | 'commission_received_date' | 'cancelled_at'
->;
+> & { cancel_reason?: string | null };
 
 /** Posten mit Datum der Gutschrift (Abrechnung) und der Auszahlung, die ihn abdeckt */
 export type RecPosting = RecItem & { creditedOn: string; paidOutOn: string | null; year: number };
@@ -53,6 +58,10 @@ export type RecRow = {
   bookNote: BookNote | null;
   /** Nur in Abrechnung: vom Nutzer als Bestand/ignoriert markiert */
   handled: 'stock' | 'ignored' | null;
+  /** Vorschlag: dieser Posten ist der Nachfolger eines weggefallenen Vertrags (gleiches Kennzeichen) */
+  successorOf: { entry: RecEntry; lossDate: string } | null;
+  /** Laufende Courtage: Folgerate fehlt seit Fälligkeit */
+  missingRate: { dueOn: string } | null;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -78,7 +87,10 @@ function hintsFor(entry: RecEntry, postings: RecPosting[], statementAmount: numb
   const hints: string[] = [];
   const book = Number(entry.commission_amount) || 0;
   const loss = postings.find((p) => /RISIKOWEGFALL/i.test(p.return_reason || ''));
-  if (loss) hints.push(`Vertrag laut Abrechnung weggefallen (Risikowegfall${loss.period_from ? ` ab ${loss.period_from.split('-').reverse().join('.')}` : ''}). Nachfolger?`);
+  if (loss) {
+    const since = loss.period_from ? ` ab ${loss.period_from.split('-').reverse().join('.')}` : '';
+    hints.push(isNumberChange(entry) ? `Nummernwechsel${since} erfasst, Courtage nur bis dahin` : `Vertrag laut Abrechnung weggefallen (Risikowegfall${since}). Nachfolger?`);
+  }
 
   const care = postings.find((p) => p.kind === 'bestandspflege' && p.courtage_base && p.courtage_rate);
   if (care) {
@@ -155,6 +167,7 @@ export function reconcile(opts: {
     const row: RecRow = {
       key, policyNorm: g.policyNorm, entry: g.entry, postings: all, group: 'statement_only', statementAmount, paid, reserve,
       bookAmount: null, diff: null, minor: false, hints: [], notReceived: null, bookNote: null, handled: null,
+      successorOf: null, missingRate: missingRate(all, g.entry, today),
     };
 
     if (g.entry) {
@@ -191,12 +204,39 @@ export function reconcile(opts: {
     rows.push({
       key: `e:${e.id}`, policyNorm: normalizePolicy(e.policy_number), entry: e, postings: [], group: 'book_only',
       statementAmount: 0, paid: 0, reserve: 0, bookAmount: round2(Number(e.commission_amount) || 0), diff: null, minor: false,
-      hints: [], notReceived: null, bookNote: note, handled: null,
+      hints: [], notReceived: null, bookNote: note, handled: null, successorOf: null, missingRate: null,
     });
+  }
+
+  // Nachfolger: Risikowegfall beim alten Vertrag, Neuzugang mit gleichem Kennzeichen beim neuen
+  const plate = (p: string | null) => String(p || '').replace(/[\s-]/g, '').toUpperCase();
+  const losses = rows.flatMap((r) =>
+    r.entry ? r.postings.filter((p) => /RISIKOWEGFALL/i.test(p.return_reason || '') && p.plate && p.period_from).map((p) => ({ entry: r.entry!, plate: plate(p.plate), date: p.period_from! })) : [],
+  );
+  for (const r of rows) {
+    if (r.group !== 'statement_only') continue;
+    const start = r.postings.find((p) => /NEUZUGANG/i.test(p.trigger || '') && p.plate && p.period_from);
+    if (!start) continue;
+    const loss = losses.find((l) => l.plate === plate(start.plate) && Math.abs(daysBetween(l.date, start.period_from!)) <= SUCCESSOR_MAX_DAYS);
+    if (loss) r.successorOf = { entry: loss.entry, lossDate: loss.date };
   }
   return rows;
 }
 
+/**
+ * Fehlende Folgerate bei laufender Courtage aus der Abrechnung (KFZ): Die nächste Rate ist am Ende der
+ * letzten bezahlten Periode fällig. Fehlt sie MISSING_RATE_GRACE_DAYS danach noch, wird gemeldet.
+ * Nicht bei weggefallenen oder stornierten Verträgen und nicht bei Einmalzahlung.
+ */
+function missingRate(postings: RecPosting[], entry: RecEntry | null, today: string): { dueOn: string } | null {
+  const rates = postings.filter((p) => p.kind === 'courtage' && p.period_to && p.payment_method && p.payment_method !== 'one_time');
+  if (!rates.length) return null;
+  if (postings.some((p) => /RISIKOWEGFALL/i.test(p.return_reason || ''))) return null;
+  if (entry && entry.status === 'cancelled') return null;
+  const dueOn = rates.map((p) => p.period_to!).sort().at(-1)!;
+  return daysBetween(dueOn, today) > MISSING_RATE_GRACE_DAYS ? { dueOn } : null;
+}
+
 /** Offene Punkte: echte Abweichungen, unbearbeitete Posten ohne Vertrag, fehlende „erhalten“-Markierungen, überfällige Verträge */
 export const openPoints = (rows: RecRow[]) =>
-  rows.filter((r) => (r.group === 'diff' && !r.minor) || (r.group === 'statement_only' && !r.handled) || r.notReceived || r.bookNote === 'overdue').length;
+  rows.filter((r) => (r.group === 'diff' && !r.minor) || (r.group === 'statement_only' && !r.handled) || r.notReceived || r.bookNote === 'overdue' || r.missingRate).length;

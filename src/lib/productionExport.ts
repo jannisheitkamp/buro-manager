@@ -5,6 +5,7 @@ import { de } from 'date-fns/locale';
 import { areaLabel } from '@/lib/products';
 import { correctedMonthlyLv, type LvSnapshot } from '@/lib/lifeValues';
 import { csvNum, csvText, downloadCsv } from '@/utils/csv';
+import { countsAsActive } from '@/lib/storno';
 
 export type ExportEntry = {
   id: string;
@@ -80,7 +81,7 @@ export function exportProductionCsv(entries: ExportEntry[]) {
 export async function exportProductionPdf(entries: ExportEntry[], o: { person: string; category: string }) {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF();
-  const active = entries.filter((e) => e.status !== 'cancelled');
+  const active = entries.filter((e) => countsAsActive(e));
   const totalCommission = active.reduce((a, e) => a + (e.commission_amount || 0), 0);
   const totalLv = active.reduce((a, e) => a + (e.life_values || 0), 0);
   const nf2 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -136,7 +137,7 @@ export async function exportMonthlyReport(o: {
   const rows = people
     .map((p) => {
       const own = scoped.filter((e) => e.user_id === p.id);
-      const active = own.filter((e) => e.status !== 'cancelled');
+      const active = own.filter((e) => countsAsActive(e));
       const lv = correctedMonthlyLv(o.entries as Parameters<typeof correctedMonthlyLv>[0], o.snapshots, p.id, y)[m - 1];
       const comm = active.reduce((a, e) => a + Number(e.commission_amount || 0), 0);
       const goal = Number(p.monthly_goal) || 0;
@@ -170,7 +171,7 @@ export async function exportMonthlyReport(o: {
 
   const byCat: Record<string, { count: number; comm: number; lv: number }> = {};
   scoped
-    .filter((e) => e.status !== 'cancelled')
+    .filter((e) => countsAsActive(e))
     .forEach((e) => {
       const k = areaLabel(e.category);
       byCat[k] = byCat[k] || { count: 0, comm: 0, lv: 0 };

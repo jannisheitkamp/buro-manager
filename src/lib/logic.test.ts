@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { calcCommission, maxYearsFor } from './products';
 import { courtageChannel, courtageForYear, courtageMonthsInYear, courtagePerRate, courtageRateMonths, summarizeCourtage, type CourtageEntry } from './courtage';
-import { stornoStats } from './storno';
+import { countsAsActive, NUMBER_CHANGE_REASON, stornoStats } from './storno';
+import { computedMonthlyLv } from './lifeValues';
 import { nextDeadline, upcomingDeadlines } from './followups';
 import { customerGaps, GAP_RULE_SEED, ruleApplies, type GapRule } from './gaps';
 
@@ -102,6 +103,35 @@ describe('Courtage', () => {
     const s = summarizeCourtage(entries, [], 2026, today, { policies: new Set(['900000001']), entryIds: new Set() });
     expect(s.openIds).toEqual(['a']);
     expect(s.open).toBe(9);
+  });
+});
+
+describe('Nummernwechsel (kein Storno)', () => {
+  it('Stornoquote bleibt gleich, wenn ein Vertrag durch seinen Nachfolger ersetzt wird', () => {
+    const before = [
+      { category: 'car', status: 'policed' },
+      { category: 'car', status: 'cancelled', cancel_reason: 'Widerruf' },
+    ];
+    const after = [
+      { category: 'car', status: 'cancelled', cancel_reason: NUMBER_CHANGE_REASON },
+      { category: 'car', status: 'policed' },
+      { category: 'car', status: 'cancelled', cancel_reason: 'Widerruf' },
+    ];
+    const cats = ['car'];
+    expect(stornoStats(after, cats).rate).toBe(stornoStats(before, cats).rate);
+    expect(stornoStats(after, cats).byReason).toEqual([{ reason: 'Widerruf', count: 1 }]);
+  });
+
+  it('alter Vertrag behält Summe und Lebenswerte', () => {
+    expect(countsAsActive({ status: 'cancelled', cancel_reason: NUMBER_CHANGE_REASON })).toBe(true);
+    expect(countsAsActive({ status: 'cancelled', cancel_reason: 'Vertrag ersetzt (eigener Neuvertrag)' })).toBe(false);
+    const lv = computedMonthlyLv([{ user_id: 'u', submission_date: '2026-07-22', status: 'cancelled', cancel_reason: NUMBER_CHANGE_REASON, life_values: 20 }], 'u', 2026);
+    expect(lv[6]).toBe(20);
+  });
+
+  it('Courtage läuft nur bis zum Wechsel', () => {
+    const e = { id: '1', status: 'cancelled', cancel_reason: NUMBER_CHANGE_REASON, sub_category: 'PHV', start_date: '2026-01-01', payment_method: 'monthly', net_premium: 10, commission_rate: 10, commission_amount: null, cancelled_at: '2026-08-24' } as CourtageEntry;
+    expect(courtageMonthsInYear(e, 2026)).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 });
 

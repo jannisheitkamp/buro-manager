@@ -6,7 +6,7 @@ const U = 'user-1';
 const entry = (p: Partial<RecEntry>): RecEntry => ({
   id: p.id || `e-${p.policy_number}`, user_id: U, policy_number: '', customer_name: 'Muster', customer_firstname: 'Max', category: 'life',
   sub_category: 'BU', status: 'policed', submission_date: '2026-03-01', policing_date: '2026-03-05', start_date: '2026-04-01',
-  payment_method: 'monthly', duration: 30, net_premium: 50, commission_rate: 12, commission_amount: 100, commission_received_date: null,
+  payment_method: 'monthly', duration: 30, net_premium: 50, gross_premium: 50, commission_rate: 12, commission_amount: 100, commission_received_date: null,
   cancelled_at: null, ...p,
 });
 let n = 0;
@@ -114,6 +114,30 @@ describe('reconcile', () => {
     const rows = run([entry({ id: 'x', policy_number: '900000018', commission_amount: 5 })], [item({ policy_norm: '900000099', entry_id: 'x', amount_paid: 5 })]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ group: 'match', key: 'e:x' });
+  });
+
+  it('schlägt einen Nachfolger vor: Risikowegfall alt, Neuzugang mit gleichem Kennzeichen neu', () => {
+    const rows = run([entry({ id: 'alt', policy_number: '900000020', sub_category: 'KFZ', category: 'car', commission_amount: 9 })], [
+      item({ policy_norm: '900000020', kind: 'courtage', period_from: '2026-08-24', period_to: '2026-10-22', return_reason: 'RISIKOWEGFALL', plate: 'XX-AB 12', payment_method: 'quarterly', amount_paid: -2 }),
+      item({ policy_norm: '900000021', kind: 'courtage', period_from: '2026-08-24', period_to: '2026-10-22', trigger: 'NEUZUGANG', plate: 'XX AB12', payment_method: 'quarterly', amount_paid: 1.5 }),
+      item({ policy_norm: '900000022', kind: 'courtage', period_from: '2026-08-24', period_to: '2026-10-22', trigger: 'NEUZUGANG', plate: 'YY-CD 34', payment_method: 'quarterly', amount_paid: 1 }),
+    ]);
+    const neu = rows.find((r) => r.policyNorm === '900000021')!;
+    expect(neu.successorOf).toEqual({ entry: expect.objectContaining({ id: 'alt' }), lossDate: '2026-08-24' });
+    expect(rows.find((r) => r.policyNorm === '900000022')!.successorOf).toBeNull();
+  });
+
+  it('meldet eine fehlende Folgerate 14 Tage nach Fälligkeit, auch bei Bestand', () => {
+    const rate = (from: string, to: string) => item({ policy_norm: '900000030', kind: 'courtage', period_from: from, period_to: to, payment_method: 'monthly', amount_paid: 3, status: 'stock' });
+    const at = (today: string) => reconcile({ year: 2026, userId: U, entries: [], items: [rate('2026-09-28', '2026-10-28'), rate('2026-10-28', '2026-11-28')], statements, isCourtage: courtage, today })[0];
+    expect(at('2026-12-12').missingRate).toBeNull();
+    expect(at('2026-12-13').missingRate).toEqual({ dueOn: '2026-11-28' });
+    expect(openPoints([at('2026-12-13')])).toBe(1);
+  });
+
+  it('keine fehlende Rate nach Risikowegfall', () => {
+    const rows = run([], [item({ policy_norm: '900000031', kind: 'courtage', period_from: '2026-02-01', period_to: '2026-03-01', payment_method: 'monthly', return_reason: 'RISIKOWEGFALL', amount_paid: -1 })]);
+    expect(rows[0].missingRate).toBeNull();
   });
 
   it('nextPayout nimmt die erste Auszahlung am oder nach dem Datum', () => {

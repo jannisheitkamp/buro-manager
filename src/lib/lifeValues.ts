@@ -1,9 +1,10 @@
 import { supabase } from '@/lib/supabase';
+import { countsAsActive } from './storno';
 
 /** Offizieller Lebenswerte-Stand laut Monatsliste: Summe Januar bis Ende `month` (yyyy-MM-01). */
 export type LvSnapshot = { user_id: string; month: string; ytd_lv: number };
 
-type LvEntry = { user_id: string; submission_date: string | null; status?: string | null; life_values?: number | string | null };
+type LvEntry = { user_id: string; submission_date: string | null; status?: string | null; cancel_reason?: string | null; life_values?: number | string | null };
 
 export const fetchLvSnapshots = async (year: number, userId?: string) => {
   let q = supabase
@@ -20,7 +21,7 @@ export const fetchLvSnapshots = async (year: number, userId?: string) => {
 export const computedMonthlyLv = (entries: LvEntry[], userId: string, year: number) => {
   const months = Array(12).fill(0) as number[];
   for (const e of entries) {
-    if (e.user_id !== userId || e.status === 'cancelled' || !e.submission_date) continue;
+    if (e.user_id !== userId || !countsAsActive(e) || !e.submission_date) continue;
     const [y, m] = e.submission_date.split('-').map(Number);
     if (y === year && m >= 1 && m <= 12) months[m - 1] += Number(e.life_values || 0);
   }
