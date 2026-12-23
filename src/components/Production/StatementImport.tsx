@@ -61,6 +61,7 @@ const itemRow = (statementId: string, userId: string, i: StatementItem) => ({
   amount_paid: i.paid,
   amount_reserve: i.reserve,
   tariffs: i.tariffs,
+  status: 'open' as const,
 });
 
 /**

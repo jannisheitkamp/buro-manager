@@ -17,6 +17,7 @@ import { useDropzone } from 'react-dropzone';
 import { ProductionHero, type HeroMonth } from '@/components/Production/ProductionHero';
 import { CourtagePanel } from '@/components/Production/CourtagePanel';
 import { StatementImport } from '@/components/Production/StatementImport';
+import { StatementReconciliation, type EntryPrefill } from '@/components/Production/StatementReconciliation';
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
 import { CANCEL_REASONS, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
@@ -73,13 +74,14 @@ export const Production = () => {
   const [onlyOpenCommission, setOnlyOpenCommission] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [statementImportOpen, setStatementImportOpen] = useState(false);
+  const [statementsVersion, setStatementsVersion] = useState(0);
   const [reportMonth, setReportMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [reportScope, setReportScope] = useState<'me' | 'team'>('me');
   const [editingId, setEditingId] = useState<string | null>(null);
   // Ansicht kommt aus der Adresse (?tab=leaderboard / ?tab=rates), die Tabs oben schalten um
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const viewMode: 'personal' | 'leaderboard' | 'rates' = tabParam === 'rates' ? 'rates' : tabParam === 'leaderboard' ? 'leaderboard' : 'personal';
+  const viewMode: 'personal' | 'leaderboard' | 'rates' | 'reconcile' = tabParam === 'rates' ? 'rates' : tabParam === 'leaderboard' ? 'leaderboard' : tabParam === 'abgleich' ? 'reconcile' : 'personal';
   const thisYear = new Date().getFullYear();
   // Angezeigtes Jahr (auch Vorjahre); 'all' = alle Jahre
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(thisYear);
@@ -525,6 +527,20 @@ export const Production = () => {
       // Reset category to defaults if needed
   };
 
+  // „Als Vertrag anlegen“ aus dem Abrechnungsabgleich: Formular vorbelegt öffnen, gespeichert wird erst per Klick
+  const openPrefilled = (p: EntryPrefill) => {
+      resetForm();
+      setCustomerName(p.customerName);
+      setPolicyNumber(p.policyNumber);
+      setCategory(p.category);
+      setSubCategory(p.subCategory);
+      setStartDate(p.startDate);
+      setPaymentMethod(p.paymentMethod);
+      setNetPremium(p.netPremium);
+      if (p.duration) setDuration(p.duration);
+      setIsModalOpen(true);
+  };
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleEdit = (entry: any) => {
       setEditingId(entry.id);
@@ -872,6 +888,16 @@ export const Production = () => {
 
         {viewMode === 'rates' ? (
             <CommissionRates myRates={myRates} onSaved={(name, value) => setMyRates((m) => { const n = { ...m }; if (value === null) delete n[name]; else n[name] = value; return n; })} />
+        ) : viewMode === 'reconcile' && user ? (
+            <StatementReconciliation
+                year={selectedYear === 'all' ? thisYear : selectedYear}
+                userId={user.id}
+                entries={entries}
+                onEntriesChanged={fetchEntries}
+                onCreateEntry={openPrefilled}
+                onOpenImport={() => setStatementImportOpen(true)}
+                reloadKey={statementsVersion}
+            />
         ) : viewMode === 'leaderboard' ? (
             <Leaderboard entries={leaderboardRows} profiles={profiles} snapshots={lvSnapshots} year={thisYear} userId={user?.id} />
         ) : (
@@ -1515,7 +1541,7 @@ export const Production = () => {
         />
 
         {user && (
-            <StatementImport isOpen={statementImportOpen} onClose={() => setStatementImportOpen(false)} userId={user.id} agencyNumber={profile?.agency_number} />
+            <StatementImport isOpen={statementImportOpen} onClose={() => setStatementImportOpen(false)} userId={user.id} agencyNumber={profile?.agency_number} onImported={() => setStatementsVersion((v) => v + 1)} />
         )}
 
         {yearReview && (
