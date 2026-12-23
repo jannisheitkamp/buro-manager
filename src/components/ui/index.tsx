@@ -108,7 +108,7 @@ export const PageHeader = ({
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{title}</h1>
-        {description && <p className="mt-0.5 max-w-2xl truncate text-sm text-gray-500 dark:text-gray-400">{description}</p>}
+        {description && <p className="mt-0.5 max-w-2xl text-pretty text-sm text-gray-500 dark:text-gray-400">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 lg:justify-end">{actions}</div>}
     </div>
