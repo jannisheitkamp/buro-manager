@@ -45,6 +45,6 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       </>
     }
   >
-    <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">{message}</p>
+    <p className="whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300">{message}</p>
   </Modal>
 );

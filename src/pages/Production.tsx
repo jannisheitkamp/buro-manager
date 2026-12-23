@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ContractDocuments } from '@/components/ContractDocuments';
 import { DOC_KINDS, uploadContractDocument, type DocKind } from '@/lib/contractDocuments';
 import { supabase } from '@/lib/supabase';
@@ -30,7 +30,8 @@ import { Leaderboard } from '@/components/Production/Leaderboard';
 import { YearReview } from '@/components/Production/YearReview';
 import { buildYearReview } from '@/lib/yearReview';
 import { extractPdfLines, extractPdfText } from '@/utils/extractPdfText';
-import { matchAgency, parseApplicationLines } from '@/utils/applicationParser';
+import { parseApplicationLines } from '@/utils/applicationParser';
+import { findDuplicates, pdfFormFill } from '@/lib/contractForm';
 import { parseContractFromText } from '@/utils/pdfParser';
 import { CATEGORY_COLORS } from '@/lib/chartTheme';
 import { correctedMonthlyLv, computedMonthlyLv, fetchLvSnapshots, sumUntil, type LvSnapshot } from '@/lib/lifeValues';
@@ -109,17 +110,10 @@ export const Production = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
 
-  // Dropzone for PDF Analysis
-  const onDrop = async (acceptedFiles: File[]) => {
+  // PDF-Erkennung nur beim Erfassen. Beim Bearbeiten würde sie gespeicherte Felder überschreiben.
+  const onDrop = (acceptedFiles: File[]) => {
       const file = acceptedFiles[0];
-      if (file) {
-          setSelectedFile(file);
-          // Automatically trigger AI analysis when file is dropped
-          setTimeout(() => {
-              // We pass the file directly to avoid stale state issues in handleAIAnalysis
-              handleAIAnalysisWithFile(file);
-          }, 100);
-      }
+      if (file && !editingId) void handleAIAnalysisWithFile(file, true);
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -129,95 +123,88 @@ export const Production = () => {
       },
       multiple: false,
       noClick: true,
-      noKeyboard: true
+      noKeyboard: true,
+      disabled: !!editingId,
   });
 
-  const handleAIAnalysisWithFile = async (fileToAnalyze: File) => {
+  /**
+   * Felder aus einem PDF füllen (nur lokal im Browser). Vorher werden alle aus dem PDF befüllbaren Felder
+   * zurückgesetzt, damit nichts von einem vorher gelesenen PDF stehen bleibt. Schlägt das Lesen fehl,
+   * bleibt das Formular wie es war; mit attach wird die Datei nur bei Erfolg angehängt.
+   */
+  const handleAIAnalysisWithFile = async (fileToAnalyze: File, attach: boolean) => {
+      if (editingId || !user) return;
       setIsAnalyzing(true);
-      
       try {
           const isPdf =
               fileToAnalyze.type.toLowerCase().includes('pdf') ||
               fileToAnalyze.name.toLowerCase().endsWith('.pdf');
-
-          if (isPdf) {
-              let extractedText = '';
-              try {
-                  extractedText = await extractPdfText(fileToAnalyze, 3);
-              } catch (e: unknown) {
-                console.error('PDF Extraction Error Full:', e);
-                const msg = e instanceof Error ? e.message : String(e) || 'Unbekannter Fehler';
-                toast.error(`PDF konnte nicht gelesen werden: ${msg}`);
-                  return;
-              }
-              if (!extractedText || extractedText.length < 50) {
-                  toast.error('PDF scheint ein Scan zu sein (kein Text). Ohne OCR kann ich daraus nichts lesen.');
-                  return;
-              }
-
-              const parsed = parseContractFromText(extractedText);
-              // Antrag: Werte über Beschriftung und Position aus allen Seiten (nur lokal im Browser)
-              const app = parseApplicationLines(await extractPdfLines(fileToAnalyze).catch(() => []));
-              const hasAny =
-                  Object.keys(app).length > 0 ||
-                  Boolean(parsed.customer_name) ||
-                  Boolean(parsed.customer_firstname) ||
-                  Boolean(parsed.policy_number) ||
-                  Boolean(parsed.net_premium) ||
-                  Boolean(parsed.start_date) ||
-                  Boolean(parsed.sub_category);
-
-              if (!hasAny) {
-                  toast.error('KI hat das Dokument analysiert, konnte aber keine eindeutigen Daten extrahieren.');
-                  return;
-              }
-
-              toast.success('Daten aus PDF-Text extrahiert und vorbefüllt.');
-              if (parsed.customer_name) setCustomerName(parsed.customer_name);
-              if (parsed.customer_firstname) setCustomerFirstname(parsed.customer_firstname);
-              if (parsed.policy_number) setPolicyNumber(parsed.policy_number);
-              if (parsed.start_date) setStartDate(parsed.start_date);
-              if (parsed.category) setCategory(parsed.category);
-              if (parsed.sub_category) setSubCategory(parsed.sub_category);
-              if (parsed.net_premium !== undefined) setNetPremium(parsed.net_premium);
-              if (parsed.payment_method) setPaymentMethod(parsed.payment_method);
-              if (app.gross_premium !== undefined) setGrossPremium(app.gross_premium);
-              if (app.net_premium !== undefined) setNetPremium(app.net_premium);
-              if (app.payment_method) setPaymentMethod(app.payment_method);
-              if (app.start_date) setStartDate(app.start_date);
-              if (app.end_date) setEndDate(app.end_date);
-              if (app.duration) setDuration(app.duration);
-              if (app.submission_date) setSubmissionDate(app.submission_date);
-              // Abschluss/Betreuung getrennt über die Vermittlernummer (nie die Inkassostelle)
-              // Nur bei genau einem freigeschalteten Treffer; Zuordnung zu Kollegen wird angezeigt (Prüfen vor dem Speichern)
-              const unknown: string[] = [];
-              const others: string[] = [];
-              const person = (n: string | undefined, label: string, set: (v: string) => void) => {
-                  if (!n) return;
-                  const id = matchAgency(n, profiles, user?.id);
-                  if (!id) { unknown.push(`${label} ${n}`); return; }
-                  set(id);
-                  if (id !== user?.id) others.push(`${label}: ${profiles.find((p) => p.id === id)?.full_name}`);
-              };
-              person(app.closer_number, 'Abschlussstelle', setClosedBy);
-              person(app.advisor_number, 'Betreuungsstelle', setManagedBy);
-              if (others.length) toast(`Zugeordnet – ${others.join(', ')}. Bitte prüfen.`);
-              if (unknown.length) toast(`Nicht eindeutig zugeordnet: ${unknown.join(', ')}. Bitte von Hand wählen.`);
+          if (!isPdf) {
+              toast.error('Bitte ein PDF verwenden.');
               return;
           }
 
-          // ... (Rest of edge function fallback logic can remain if needed)
+          let extractedText = '';
+          try {
+              extractedText = await extractPdfText(fileToAnalyze, 3);
+          } catch (e: unknown) {
+              console.error('PDF Extraction Error Full:', e);
+              const msg = e instanceof Error ? e.message : String(e) || 'Unbekannter Fehler';
+              toast.error(`PDF konnte nicht gelesen werden: ${msg}`);
+              return;
+          }
+          if (!extractedText || extractedText.length < 50) {
+              toast.error('PDF scheint ein Scan zu sein (kein Text). Ohne OCR kann ich daraus nichts lesen.');
+              return;
+          }
+
+          const parsed = parseContractFromText(extractedText);
+          // Antrag: Werte über Beschriftung und Position aus allen Seiten
+          const app = parseApplicationLines(await extractPdfLines(fileToAnalyze).catch(() => []));
+          const hasAny =
+              Object.keys(app).length > 0 ||
+              Boolean(parsed.customer_name) ||
+              Boolean(parsed.customer_firstname) ||
+              Boolean(parsed.policy_number) ||
+              Boolean(parsed.net_premium) ||
+              Boolean(parsed.start_date) ||
+              Boolean(parsed.sub_category);
+          if (!hasAny) {
+              toast.error('Im PDF wurden keine eindeutigen Vertragsdaten gefunden. Das Formular bleibt unverändert.');
+              return;
+          }
+
+          const { values: v, unknown, others } = pdfFormFill(parsed, app, profiles, user.id, format(new Date(), 'yyyy-MM-dd'));
+          setCustomerName(v.customerName);
+          setCustomerFirstname(v.customerFirstname);
+          setPolicyNumber(v.policyNumber);
+          setCategory(v.category);
+          setSubCategory(v.subCategory);
+          setStartDate(v.startDate);
+          setEndDate(v.endDate);
+          setSubmissionDate(v.submissionDate);
+          setNetPremium(v.netPremium);
+          setGrossPremium(v.grossPremium);
+          setPaymentMethod(v.paymentMethod);
+          setDuration(v.duration);
+          setClosedBy(v.closedBy);
+          setManagedBy(v.managedBy);
+          if (attach) setSelectedFile(fileToAnalyze);
+          toast.success('Daten aus PDF-Text extrahiert und vorbefüllt.');
+          if (others.length) toast(`Zugeordnet – ${others.join(', ')}. Bitte prüfen.`);
+          if (unknown.length) toast(`Nicht eindeutig zugeordnet: ${unknown.join(', ')}. Bitte von Hand wählen.`);
       } catch (error) {
-          console.error('AI Analysis Error:', error);
-          toast.error(`Fehler bei der KI-Analyse: ${(error as Error)?.message}`);
+          console.error('PDF Analysis Error:', error);
+          toast.error(`Fehler beim Auslesen: ${(error as Error)?.message}`);
       } finally {
           setIsAnalyzing(false);
       }
   };
 
+  // „Felder aus PDF füllen“ für die schon gewählte Datei (sie ist bereits angehängt)
   const handleAIAnalysis = async () => {
       if (!selectedFile) return;
-      await handleAIAnalysisWithFile(selectedFile);
+      await handleAIAnalysisWithFile(selectedFile, false);
   };
 
   const location = useLocation();
@@ -459,8 +446,55 @@ export const Production = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedYear, lvMonth]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Ungespeicherte Eingaben: Stand beim Öffnen merken, beim Schließen vergleichen
+  const formSnapshot = JSON.stringify([
+      customerName, customerFirstname, policyNumber, submissionDate, managedBy, closedBy, status, cancelledAt, cancelReason, cancelNote,
+      category, subCategory, startDate, endDate, policingDate, commissionReceivedDate, duration, paymentMethod, notes,
+      netPremium, grossPremium, contractSum, isReplacement, prevPolicyNumber, prevNet, prevGross, prevPaymentMethod,
+      reserveRate, manualLvFactor, keepStatementAmount, selectedFile?.name ?? null, newDocKind,
+  ]);
+  const openSnapshot = useRef<string | null>(null);
+  useEffect(() => {
+      openSnapshot.current = isModalOpen ? formSnapshot : null;
+      // nur beim Öffnen/Schließen, nicht bei jeder Eingabe
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isModalOpen]);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const requestCloseForm = () => {
+      if (confirmDiscard) return; // Escape im Rückfrage-Dialog schließt nur diesen
+      if (openSnapshot.current !== null && openSnapshot.current !== formSnapshot) setConfirmDiscard(true);
+      else setIsModalOpen(false);
+  };
+
+  // Doppelte Verträge: warnen, nicht blockieren
+  const [dupWarning, setDupWarning] = useState<string | null>(null);
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
+    const hits = findDuplicates(entries, {
+        policy_number: policyNumber,
+        customer_name: customerName,
+        customer_firstname: customerFirstname,
+        sub_category: subCategory,
+        start_date: startDate || null,
+    }, user.id, editingId);
+    if (hits.length) {
+        const fmtDate = (d: string | null) => (d ? format(new Date(d), 'dd.MM.yyyy') : 'ohne Beginn');
+        const list = hits.map(({ id, reason }) => {
+            const x = entries.find((en) => en.id === id);
+            const who = [x?.customer_firstname, x?.customer_name].filter(Boolean).join(' ');
+            return `• ${who}, ${x?.sub_category}, ${fmtDate(x?.start_date)}${reason === 'policy' ? `, Schein-Nr. ${x?.policy_number}` : ''}`;
+        });
+        const byPolicy = hits.some((h) => h.reason === 'policy');
+        const byCustomer = hits.some((h) => h.reason === 'customer');
+        const why = [byPolicy && 'derselben Scheinnummer', byCustomer && 'demselben Kunden, Produkt und Beginn'].filter(Boolean).join(' oder ');
+        setDupWarning(`Es gibt schon ${hits.length === 1 ? 'einen eigenen Vertrag' : 'eigene Verträge'} mit ${why}:\n${list.join('\n')}\n\nTrotzdem speichern?`);
+        return;
+    }
+    void saveEntry();
+  };
+
+  const saveEntry = async () => {
     if (!user) return;
     setSubmitting(true);
 
@@ -1255,13 +1289,13 @@ export const Production = () => {
 
         <Modal
             isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
+            onClose={requestCloseForm}
             title={editingId ? 'Vertrag bearbeiten' : 'Vertrag erfassen'}
             description={editingId ? undefined : 'Tipp: Antrag als PDF hier hineinziehen, dann werden die Felder vorausgefüllt.'}
             size="full"
             footer={
                 <>
-                    <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">Abbrechen</button>
+                    <button type="button" onClick={requestCloseForm} className="btn-secondary">Abbrechen</button>
                     <Button type="submit" form="production-form" loading={submitting}>
                         {editingId ? 'Änderungen speichern' : 'Vertrag speichern'}
                     </Button>
@@ -1657,6 +1691,26 @@ export const Production = () => {
         {user && (
             <StatementImport isOpen={statementImportOpen} onClose={() => setStatementImportOpen(false)} userId={user.id} agencyNumber={profile?.agency_number} onImported={() => setStatementsVersion((v) => v + 1)} />
         )}
+
+        <ConfirmModal
+            isOpen={confirmDiscard}
+            onClose={() => setConfirmDiscard(false)}
+            onConfirm={() => { setIsModalOpen(false); resetForm(); }}
+            title="Eingaben verwerfen?"
+            message="Du hast Felder geändert, die noch nicht gespeichert sind. Beim Schließen gehen sie verloren."
+            confirmText="Verwerfen"
+            cancelText="Weiter bearbeiten"
+            isDestructive
+        />
+        <ConfirmModal
+            isOpen={dupWarning !== null}
+            onClose={() => setDupWarning(null)}
+            onConfirm={() => { void saveEntry(); }}
+            title="Vertrag schon erfasst?"
+            message={dupWarning || ''}
+            confirmText="Trotzdem speichern"
+            cancelText="Zurück"
+        />
 
         {yearReview && (
             <YearReview open={reviewOpen} onClose={() => setReviewOpen(false)} review={yearReview} name={profile?.full_name || user?.email || ''} />
