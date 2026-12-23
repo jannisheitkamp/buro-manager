@@ -29,7 +29,14 @@ export function ShareSettings() {
   const create = async (renew = false) => {
     if (!userId) return;
     setBusy(true);
-    if (renew) await supabase.from('share_tokens').delete().eq('user_id', userId);
+    if (renew) {
+      // Ohne erfolgreiches Löschen würde die alte Adresse weiter funktionieren
+      const { error: delError } = await supabase.from('share_tokens').delete().eq('user_id', userId);
+      if (delError) {
+        setBusy(false);
+        return toast.error('Alte Adresse konnte nicht ungültig gemacht werden. Bitte erneut versuchen.');
+      }
+    }
     const { data, error } = await supabase.from('share_tokens').insert({ user_id: userId }).select('token').single();
     setBusy(false);
     if (error) return toast.error('Schlüssel konnte nicht erstellt werden.');

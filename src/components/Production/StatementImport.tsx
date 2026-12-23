@@ -154,8 +154,8 @@ export const StatementImport = ({ isOpen, onClose, userId, agencyNumber, onImpor
         const { error: itemErr } = await supabase.from('commission_items').insert(p.items.map((i) => itemRow(st.id, userId, i)));
         if (itemErr) {
           // Ohne Posten wäre die Abrechnung unvollständig: lieber ganz zurücknehmen
-          await supabase.from('commission_statements').delete().eq('id', st.id);
-          setEntries((list) => list.map((x) => (x.key === e.key ? { ...x, status: 'error', error: 'Posten konnten nicht gespeichert werden' } : x)));
+          const { error: undoError } = await supabase.from('commission_statements').delete().eq('id', st.id);
+          setEntries((list) => list.map((x) => (x.key === e.key ? { ...x, status: 'error', error: undoError ? 'Posten nicht gespeichert, Abrechnung unvollständig angelegt – bitte melden' : 'Posten konnten nicht gespeichert werden' } : x)));
           continue;
         }
       }

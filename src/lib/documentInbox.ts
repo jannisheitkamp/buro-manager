@@ -65,7 +65,8 @@ export async function assignInboxItem(item: InboxItem, target: Target, kind: Cus
     ? await supabase.from('contract_documents').insert({ entry_id: target.entryId, file_path: item.file_path, file_name: name, kind: isContractKind(kind) ? kind : 'sonstiges', uploaded_by: userId })
     : await supabase.from('customer_documents').insert({ customer_id: target.customerId, file_path: item.file_path, file_name: name, kind, uploaded_by: userId });
   if (error) throw error;
-  await supabase.from('share_inbox').delete().eq('id', item.id);
+  const { error: delError } = await supabase.from('share_inbox').delete().eq('id', item.id);
+  if (delError) throw new Error('Zugeordnet, aber nicht aus dem Eingang entfernt. Bitte dort löschen statt erneut zuordnen.');
 }
 
 export async function discardInboxItem(item: InboxItem) {

@@ -38,7 +38,14 @@ export const ConnectivitySettings = () => {
   const createToken = async (renew = false) => {
     if (!userId) return;
     setCalBusy(true);
-    if (renew) await supabase.from('calendar_tokens').delete().eq('user_id', userId);
+    if (renew) {
+      // Ohne erfolgreiches Löschen würde der alte Link weiter funktionieren
+      const { error: delError } = await supabase.from('calendar_tokens').delete().eq('user_id', userId);
+      if (delError) {
+        setCalBusy(false);
+        return toast.error('Alter Link konnte nicht ungültig gemacht werden. Bitte erneut versuchen.');
+      }
+    }
     const { data, error } = await supabase.from('calendar_tokens').insert({ user_id: userId }).select('token').single();
     setCalBusy(false);
     if (error) toast.error('Link konnte nicht erstellt werden.');

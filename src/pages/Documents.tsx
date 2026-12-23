@@ -125,7 +125,8 @@ export function Documents() {
         if (updateError) throw updateError;
         // Ersetzte oder entfernte Datei nicht im Speicher liegen lassen
         if (editingDoc.file_path && editingDoc.file_path !== filePath) {
-          await supabase.storage.from('documents').remove([editingDoc.file_path]);
+          const { error: removeError } = await supabase.storage.from('documents').remove([editingDoc.file_path]);
+          if (removeError) console.error('Alte Datei nicht entfernt:', removeError);
         }
       } else {
         // Create new document
@@ -148,7 +149,13 @@ export function Documents() {
       // Handle Shares (Only if creator)
       // First delete existing shares if editing
       if (editingDoc && editingDoc.created_by === user.id) {
-          await supabase.from('document_shares').delete().eq('document_id', editingDoc.id);
+          const { error: unshareError } = await supabase.from('document_shares').delete().eq('document_id', editingDoc.id);
+          if (unshareError) {
+              toast.error('Dokument gespeichert, aber die Freigaben konnten nicht geändert werden.');
+              handleCloseModal();
+              fetchDocuments();
+              return;
+          }
       }
 
       // Only insert shares if we are creating NEW doc OR we are the creator of existing doc
@@ -199,11 +206,13 @@ export function Documents() {
             onClick={async () => {
               toast.dismiss(t.id);
               try {
-                if (doc.file_path) {
-                  await supabase.storage.from('documents').remove([doc.file_path]);
-                }
+                // Erst den Eintrag, dann die Datei: sonst bliebe bei einem Fehler ein Eintrag ohne Datei
                 const { error } = await supabase.from('documents').delete().eq('id', doc.id);
                 if (error) throw error;
+                if (doc.file_path) {
+                  const { error: removeError } = await supabase.storage.from('documents').remove([doc.file_path]);
+                  if (removeError) console.error('Datei nicht entfernt:', removeError);
+                }
                 toast.success('Dokument gelöscht');
                 fetchDocuments();
               } catch (error) {
