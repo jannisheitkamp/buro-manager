@@ -16,12 +16,10 @@ type Props = {
   onMarkAllReceived: () => void;
   marking?: boolean;
   loading?: boolean;
-  /** Courtage des Jahres, die mit der Vermittlerabrechnung kam (KFZ, Bestandspflege), nicht im 31.12.-Topf */
-  viaStatement?: number;
 };
 
 /** Sach-Courtage des Jahres: was offen ist, was davon schon verdient ist und wann ausgezahlt wird. */
-export const CourtagePanel = ({ year, summary, active, onToggleContracts, onMarkAllReceived, marking, loading, viaStatement = 0 }: Props) => {
+export const CourtagePanel = ({ year, summary, active, onToggleContracts, onMarkAllReceived, marking, loading }: Props) => {
   const today = new Date();
   const payout = new Date(year, 11, 31);
   const daysLeft = differenceInCalendarDays(payout, today);
@@ -59,9 +57,6 @@ export const CourtagePanel = ({ year, summary, active, onToggleContracts, onMark
           <p className="tabular font-display text-4xl font-semibold leading-tight text-gray-900 dark:text-white">{eur.format(shownOpen)}</p>
           {summary.fromRenewals > 0 && (
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">davon {eur.format(summary.fromRenewals)} aus laufenden Verträgen der Vorjahre</p>
-          )}
-          {viaStatement !== 0 && (
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Dazu {eur.format(viaStatement)} über die Vermittlerabrechnung (KFZ, Bestandspflege), nicht zum 31.12.</p>
           )}
 
           {/* verdient vs. folgt noch */}

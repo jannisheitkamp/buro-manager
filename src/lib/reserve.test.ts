@@ -12,6 +12,11 @@ describe('reserveSplit', () => {
     expect(s).toEqual({ paid: 491.13, reserve: 47.25, estimated: true });
   });
 
+  it('Satz am Vertrag geht vor der Schätzung, auch außerhalb von Leben', () => {
+    const s = reserveSplit([{ ...e('a', 'life', '1', 100), liability_rate: 5 }, { ...e('b', 'health', '2', 50), liability_rate: 10 }], []);
+    expect(s).toEqual({ paid: 140, reserve: 10, estimated: true });
+  });
+
   it('Hand-Verknüpfung geht vor, ohne Schätzung', () => {
     const s = reserveSplit([e('a', 'life', '', 100)], [{ policy_norm: '1', entry_id: 'a', amount_reserve: 9.99 }]);
     expect(s).toEqual({ paid: 90.01, reserve: 9.99, estimated: false });
