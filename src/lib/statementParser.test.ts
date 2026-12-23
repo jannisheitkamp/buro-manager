@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linesFromTextItems, missingExtracts, normalizePolicy, parseMoney, parseStatement, type PdfLine } from './statementParser';
+import { ledgerTotals, linesFromTextItems, missingExtracts, normalizePolicy, parseMoney, parseStatement, sameAgent, type Extract, type PdfLine } from './statementParser';
 import { calcCommission } from './products';
 
 // Alle Namen, Nummern und Kennzeichen in diesen Schnipseln sind erfunden.
@@ -242,6 +242,26 @@ describe('Hilfsfunktionen', () => {
     const ex = [1, 2, 4].map((no) => ({ subAccount: '70.01', no, date: '2026-03-01' }));
     expect(missingExtracts([...ex, { subAccount: '91.01', no: 1, date: '2026-04-01' }, { subAccount: '70.01', no: 1, date: '2027-01-10' }]))
       .toEqual([{ subAccount: '70.01', year: 2026, no: 3 }]);
+  });
+
+  it('summiert Gutschriften, Auszahlungen und Reserve über mehrere Auszüge', () => {
+    const ex = (subAccount: string, no: number, date: string, before: number, after: number, lines: [number, 'credit' | 'debit' | 'payout'][]): Extract => ({
+      subAccount, no, date, balanceBefore: before, balanceAfter: after,
+      lines: lines.map(([amount, kind]) => ({ bookingNo: '1', text: '', bookingMonth: null, amount, kind })),
+    });
+    const t = ledgerTotals([
+      ex('70.01', 2, '2026-02-10', 1, -2, [[-3, 'debit']]),
+      ex('70.01', 1, '2026-01-10', 0.5, 1, [[10.25, 'credit'], [-9.75, 'payout']]),
+      ex('91.01', 1, '2026-01-10', 0, 4.5, [[4.5, 'credit']]),
+    ]);
+    expect(t).toMatchObject({ credits: 7.25, payouts: 9.75, reserve: 4.5, openingBalance: 0.5, closingBalance: -2, closingDate: '2026-02-10' });
+    expect(t.negative).toEqual([{ date: '2026-02-10', balance: -2 }]);
+  });
+
+  it('vergleicht Vermittlernummern ohne Punkte', () => {
+    expect(sameAgent('123.45.6789', '123456789')).toBe(true);
+    expect(sameAgent('123.45.6789', '123.45.6788')).toBe(false);
+    expect(sameAgent('', '')).toBe(false);
   });
 
   it('richtet gedrehte Seiten (Bestandspflege-Tabellen) in Leserichtung aus', () => {

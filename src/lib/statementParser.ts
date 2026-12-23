@@ -405,3 +405,41 @@ export function missingExtracts(extracts: { subAccount: string; no: number; date
   }
   return missing;
 }
+
+export type LedgerTotals = {
+  /** Gutschriften und Belastungen auf 70.01 (ohne Auszahlungen) */
+  credits: number;
+  /** Auszahlungen aufs Bankkonto (positiv) */
+  payouts: number;
+  /** Zuführungen zur Stornoreserve 91.01 */
+  reserve: number;
+  /** Saldo 70.01 vor dem ersten und nach dem letzten Auszug */
+  openingBalance: number | null;
+  closingBalance: number | null;
+  closingDate: string | null;
+  /** Auszüge 70.01, nach denen der Saldo negativ war */
+  negative: { date: string; balance: number }[];
+};
+
+/** Kontrollsummen über Kontoauszüge (beliebig viele Abrechnungen, Reihenfolge egal). */
+export function ledgerTotals(extracts: Extract[]): LedgerTotals {
+  const sorted = [...extracts].sort((a, b) => a.date.localeCompare(b.date) || a.no - b.no);
+  const prov = sorted.filter((e) => e.subAccount === '70.01');
+  const res = sorted.filter((e) => e.subAccount === '91.01');
+  const last = prov[prov.length - 1];
+  return {
+    credits: sumCents(prov.flatMap((e) => e.lines.filter((l) => l.kind !== 'payout').map((l) => l.amount))),
+    payouts: -sumCents(prov.flatMap((e) => e.lines.filter((l) => l.kind === 'payout').map((l) => l.amount))),
+    reserve: sumCents(res.flatMap((e) => e.lines.map((l) => l.amount))),
+    openingBalance: prov[0]?.balanceBefore ?? null,
+    closingBalance: last?.balanceAfter ?? null,
+    closingDate: last?.date ?? null,
+    negative: prov.filter((e) => (e.balanceAfter ?? 0) < 0).map((e) => ({ date: e.date, balance: e.balanceAfter ?? 0 })),
+  };
+}
+
+/** Vermittlernummern vergleichen, egal ob mit Punkten geschrieben */
+export const sameAgent = (a: string | null | undefined, b: string | null | undefined) => {
+  const x = String(a || '').replace(/\D/g, '');
+  return !!x && x === String(b || '').replace(/\D/g, '');
+};

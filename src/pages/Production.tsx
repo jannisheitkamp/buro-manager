@@ -16,6 +16,7 @@ import { toast } from 'react-hot-toast';
 import { useDropzone } from 'react-dropzone';
 import { ProductionHero, type HeroMonth } from '@/components/Production/ProductionHero';
 import { CourtagePanel } from '@/components/Production/CourtagePanel';
+import { StatementImport } from '@/components/Production/StatementImport';
 import { CategoryTiles } from '@/components/Production/CategoryTiles';
 import { CANCEL_REASONS, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
@@ -71,6 +72,7 @@ export const Production = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyOpenCommission, setOnlyOpenCommission] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [statementImportOpen, setStatementImportOpen] = useState(false);
   const [reportMonth, setReportMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [reportScope, setReportScope] = useState<'me' | 'team'>('me');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -836,6 +838,9 @@ export const Production = () => {
                     <button type="button" className="btn-secondary" onClick={() => { setLvUserId(user?.id || ''); setLvModalOpen(true); }}>
                         <ListChecks className="h-4 w-4" /> LW-Stand
                     </button>
+                    <button type="button" className="btn-secondary" onClick={() => setStatementImportOpen(true)} title="Vermittlerabrechnungen (PDF) importieren">
+                        <UploadCloud className="h-4 w-4" /> Abrechnungen
+                    </button>
                     <MenuRoot as="div" className="relative">
                         <MenuButton className="btn-secondary">
                             <FileDown className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
@@ -1508,6 +1513,10 @@ export const Production = () => {
             confirmText="Löschen"
             isDestructive
         />
+
+        {user && (
+            <StatementImport isOpen={statementImportOpen} onClose={() => setStatementImportOpen(false)} userId={user.id} agencyNumber={profile?.agency_number} />
+        )}
 
         {yearReview && (
             <YearReview open={reviewOpen} onClose={() => setReviewOpen(false)} review={yearReview} name={profile?.full_name || user?.email || ''} />
