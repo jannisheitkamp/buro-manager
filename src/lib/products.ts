@@ -53,6 +53,8 @@ export type Product = {
   aliases: string | null;
   /** Bewertungszeitraum in Jahren (nur Promille der Beitragssumme); leer = 35, Biometrie 45 */
   max_years?: number | null;
+  /** Versicherungsteuer in % für Netto aus Brutto; leer = 19 bei Courtage-Produkten, sonst 0 */
+  insurance_tax_rate?: number | null;
   active: boolean;
   created_by: string | null;
 };
@@ -88,7 +90,7 @@ export const isCourtageProduct = (name: string | null | undefined) => productByN
 export async function loadProducts() {
   const { data } = await supabase.from('insurance_products').select('*').order('name');
   if (data?.length) {
-    cache = (data as Product[]).map((p) => ({ ...p, lv_factor: Number(p.lv_factor), default_rate: Number(p.default_rate), max_years: p.max_years == null ? null : Number(p.max_years) }));
+    cache = (data as Product[]).map((p) => ({ ...p, lv_factor: Number(p.lv_factor), default_rate: Number(p.default_rate), max_years: p.max_years == null ? null : Number(p.max_years), insurance_tax_rate: p.insurance_tax_rate == null ? null : Number(p.insurance_tax_rate) }));
     listeners.forEach((l) => l(cache));
   }
   return cache;

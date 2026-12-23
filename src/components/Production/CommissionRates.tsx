@@ -18,7 +18,7 @@ type Props = {
   onSaved: (name: string, value: number | null) => void;
 };
 
-type EditState = { product: Product | null; name: string; area: string; calc_method: CalcMethod; default_rate: string; lv_factor: string; max_years: string; gap_group: string; aliases: string; active: boolean };
+type EditState = { product: Product | null; name: string; area: string; calc_method: CalcMethod; default_rate: string; lv_factor: string; max_years: string; tax: string; gap_group: string; aliases: string; active: boolean };
 
 /** Alle Produkte mit Team-Standard und eigenem Satz; Admins pflegen den Katalog */
 export const CommissionRates = ({ myRates, onSaved }: Props) => {
@@ -118,6 +118,7 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
       default_rate: p ? String(p.default_rate).replace('.', ',') : '',
       lv_factor: p ? String(p.lv_factor).replace('.', ',') : String(areaOf(area !== 'all' ? area : 'other').lv).replace('.', ','),
       max_years: String(p ? maxYearsFor(p.name) : 35),
+      tax: p?.insurance_tax_rate != null ? String(p.insurance_tax_rate).replace('.', ',') : '',
       gap_group: p?.gap_group || '',
       aliases: p?.aliases || '',
       active: p?.active ?? true,
@@ -130,7 +131,9 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
     if ([rate, lv].some((n) => Number.isNaN(n) || n < 0)) return toast.error('Satz und Faktor bitte als Zahl eintragen.');
     const years = edit.calc_method === 'promille_sum' ? parse(edit.max_years) : null;
     if (years !== null && (!Number.isInteger(years) || years < 1 || years > 99)) return toast.error('Bewertungszeitraum bitte in ganzen Jahren (1–99) eintragen.');
-    const payload = { name: edit.name.trim(), area: edit.area, calc_method: edit.calc_method, default_rate: rate, lv_factor: lv, ...(isAdmin ? { max_years: years } : {}), gap_group: edit.gap_group || null, aliases: edit.aliases.trim() || null, active: edit.active };
+    const tax = edit.calc_method === 'courtage_rate' && edit.tax.trim() ? parse(edit.tax) : null;
+    if (tax !== null && (Number.isNaN(tax) || tax < 0 || tax > 100)) return toast.error('Versicherungsteuer bitte in Prozent (0–100) eintragen.');
+    const payload = { name: edit.name.trim(), area: edit.area, calc_method: edit.calc_method, default_rate: rate, lv_factor: lv, ...(isAdmin ? { max_years: years, insurance_tax_rate: tax } : {}), gap_group: edit.gap_group || null, aliases: edit.aliases.trim() || null, active: edit.active };
     setSaving(true);
     const { error } = edit.product
       ? await supabase.from('insurance_products').update(payload).eq('id', edit.product.id)
@@ -283,6 +286,11 @@ export const CommissionRates = ({ myRates, onSaved }: Props) => {
               {isAdmin && edit.calc_method === 'promille_sum' && (
                 <Field label="Bewertungszeitraum (Jahre)" htmlFor="pe-years" hint={`Höchstens so viele Jahre Laufzeit zählen für Provision und Lebenswerte. Eine Änderung rechnet alle erfassten Verträge des Produkts neu. Standard: ${defaultMaxYears(edit.name.trim())}`}>
                   <input id="pe-years" inputMode="numeric" value={edit.max_years} onChange={(e) => setEdit({ ...edit, max_years: e.target.value })} className="input tabular" />
+                </Field>
+              )}
+              {isAdmin && edit.calc_method === 'courtage_rate' && (
+                <Field label="Versicherungsteuer (%)" htmlFor="pe-tax" hint="Für den Netto-Vorschlag aus dem Bruttobeitrag. Leer = 19 %. Bestehende Verträge ändern sich nicht.">
+                  <input id="pe-tax" inputMode="decimal" placeholder="19" value={edit.tax} onChange={(e) => setEdit({ ...edit, tax: e.target.value })} className="input tabular" />
                 </Field>
               )}
               {isAdmin && (

@@ -7,7 +7,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Menu as MenuRoot, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { Plus, Search, FileText, Trash2, Pencil, FileDown,  Sparkles, Loader2, UploadCloud, FileSpreadsheet, ChevronDown, CalendarRange, Hourglass, ListChecks, X, CalendarClock, Check } from 'lucide-react';
+import { Plus, Search, FileText, Trash2, Pencil, FileDown,  Sparkles, Loader2, UploadCloud, FileSpreadsheet, ChevronDown, CalendarRange, Hourglass, ListChecks, X, CalendarClock, Check, AlertTriangle } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { Modal } from '@/components/Modal';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -22,6 +22,7 @@ import { CategoryTiles } from '@/components/Production/CategoryTiles';
 import { CANCEL_REASONS, stornoStats } from '@/lib/storno';
 import { courtageInstallments, isCourtage, summarizeCourtage, type CourtagePayout } from '@/lib/courtage';
 import { reserveSplit } from '@/lib/reserve';
+import { insuranceTaxRate, netFromGross, plausibilityWarnings } from '@/lib/plausibility';
 import { AREAS, areaLabel, calcWithReplacement, isReplaceable, maxYearsFor, methodOf, productByName, useProducts } from '@/lib/products';
 import { ProductPicker } from '@/components/ProductPicker';
 import { CommissionRates } from '@/components/Production/CommissionRates';
@@ -266,6 +267,7 @@ export const Production = () => {
   // Money
   const [netPremium, setNetPremium] = useState<number | ''>(''); // e.g. 50.00
   const [grossPremium, setGrossPremium] = useState<number | ''>('');
+  const [endDate, setEndDate] = useState(''); // Ablaufdatum (Plausibilität der Laufzeit)
   
   // Commission Logic
   const [commissionRate, setCommissionRate] = useState<number | ''>(''); // e.g. 8.0 (Promille) or 7.5 (Percent)
@@ -357,6 +359,13 @@ export const Production = () => {
       return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
   }, [entries, user?.id]);
   const formIsCourtage = formMethod === 'courtage_rate';
+  // Netto aus Brutto (Versicherungsteuer laut Produkt) und Warnungen beim Erfassen, nichts wird blockiert
+  const formProduct = productByName(subCategory);
+  const formTax = insuranceTaxRate(formProduct);
+  const suggestedNet = formIsCourtage && formTax > 0 && Number(grossPremium) > 0 ? netFromGross(Number(grossPremium), formTax) : null;
+  const formWarnings = plausibilityWarnings({
+      product: formProduct, paymentMethod, net: Number(netPremium) || 0, gross: Number(grossPremium) || 0, duration, startDate, endDate,
+  });
   const courtageRates = courtageInstallments(startDate, paymentMethod);
 
   // Update Category when SubCategory changes (reverse lookup if needed, or just handle in UI)
@@ -435,6 +444,7 @@ export const Production = () => {
             category,
             sub_category: subCategory,
             start_date: startDate || null,
+            end_date: endDate || null,
             policing_date: policingDate || null,
             commission_received_date: commissionReceivedDate || null,
             payment_method: paymentMethod,
@@ -520,6 +530,7 @@ export const Production = () => {
       setCancelReason('');
       setCancelNote('');
       setStartDate('');
+      setEndDate('');
       setPolicingDate('');
       setCommissionReceivedDate('');
       setNetPremium('');
@@ -570,6 +581,7 @@ export const Production = () => {
       setCategory(entry.category);
       setSubCategory(entry.sub_category);
       setStartDate(entry.start_date || '');
+      setEndDate(entry.end_date || '');
       setPolicingDate(entry.policing_date || '');
       setCommissionReceivedDate(entry.commission_received_date || '');
       setPaymentMethod(entry.payment_method);
@@ -1292,7 +1304,15 @@ export const Production = () => {
                             <Field label="Laufzeit in Jahren" htmlFor="pf-dur" hint={duration > maxYearsFor(subCategory) ? `Berechnet wird mit höchstens ${maxYearsFor(subCategory)} Jahren.` : undefined}>
                                 <input id="pf-dur" type="number" min={1} value={duration} onChange={e => setDuration(Number(e.target.value))} className="input tabular" />
                             </Field>
-                            <Field label="Beitrag netto" htmlFor="pf-net">
+                            <Field
+                                label="Beitrag netto"
+                                htmlFor="pf-net"
+                                hint={suggestedNet !== null && Math.abs(suggestedNet - (Number(netPremium) || 0)) >= 0.005 ? (
+                                    <button type="button" className="text-brand-600 hover:underline dark:text-brand-400" onClick={() => setNetPremium(suggestedNet)}>
+                                        Aus Brutto ohne {formTax} % Versicherungsteuer: {formatCurrency(suggestedNet)} übernehmen
+                                    </button>
+                                ) : undefined}
+                            >
                                 <div className="relative">
                                     <input id="pf-net" type="number" step="0.01" inputMode="decimal" value={netPremium} onChange={e => setNetPremium(e.target.value ? Number(e.target.value) : '')} className="input tabular pr-8" />
                                     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">€</span>
@@ -1383,6 +1403,7 @@ export const Production = () => {
                                     </select>
                                 </Field>
                                 <Field label="Vertragsbeginn" htmlFor="pf-start"><input id="pf-start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="input" /></Field>
+                                <Field label="Ablaufdatum" htmlFor="pf-end"><input id="pf-end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="input" /></Field>
                                 <Field label="Policiert am" htmlFor="pf-policed"><input id="pf-policed" type="date" value={policingDate} onChange={e => setPolicingDate(e.target.value)} className="input" /></Field>
                                 <Field label="Provision erhalten am" htmlFor="pf-received"><input id="pf-received" type="date" value={commissionReceivedDate} onChange={e => setCommissionReceivedDate(e.target.value)} className="input" /></Field>
                                 {editingId ? (
@@ -1421,11 +1442,16 @@ export const Production = () => {
                                 <p className="tabular font-display text-3xl font-semibold text-gray-900 dark:text-white">{formatCurrency(commissionAmount)}</p>
                                 {formIsCourtage && (
                                     <p className="mt-1 text-xs text-gray-500">
-                                        {courtageRates} {courtageRates === 1 ? 'Rate' : 'Raten'} à {formatCurrency((Number(netPremium) || 0) * (Number(commissionRate) || 0) / 100)}, Auszahlung zum 31.12.
+                                        {courtageRates} {courtageRates === 1 ? 'Rate' : 'Raten'} à {formatCurrency((Number(netPremium) || 0) * (Number(commissionRate) || 0) / 100)}, {category === 'car' ? 'Auszahlung mit der Vermittlerabrechnung' : 'Auszahlung zum 31.12.'}
                                         {!startDate && paymentMethod !== 'one_time' && ' Ohne Vertragsbeginn wird das ganze Jahr gerechnet.'}
                                     </p>
                                 )}
                             </div>
+                            {formWarnings.length > 0 && (
+                                <ul className="space-y-1.5 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" aria-label="Hinweise zur Eingabe">
+                                    {formWarnings.map(w => <li key={w} className="flex gap-1.5"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{w}</li>)}
+                                </ul>
+                            )}
                             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-brand-100 pt-4 text-sm dark:border-brand-900">
                                 <div>
                                     <dt className="text-xs text-gray-500">{formMethod === 'promille_sum' ? 'Satz (Promille)' : formMethod === 'monthly_multiple' ? 'Monatsbeiträge' : formMethod === 'fixed' ? 'Fester Betrag (€)' : 'Satz (Prozent)'}</dt>
