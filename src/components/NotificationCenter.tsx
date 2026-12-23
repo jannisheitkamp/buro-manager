@@ -4,6 +4,7 @@ import { Bell, Package, Phone, PhoneMissed, BellRing, BellOff, CheckCheck, Smart
 import { formatDistanceToNow } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/store/useStore';
 import { cn } from '@/utils/cn';
@@ -107,14 +108,20 @@ export const NotificationCenter = () => {
     if (ids.length === 0) return;
     const now = new Date().toISOString();
     setMessages((ms) => ms.map((m) => (m.read_at ? m : { ...m, read_at: now })));
-    await supabase.from('notifications').update({ read_at: now }).in('id', ids);
+    const { error } = await supabase.from('notifications').update({ read_at: now }).in('id', ids);
+    if (error) {
+      setMessages((ms) => ms.map((m) => (ids.includes(m.id) ? { ...m, read_at: null } : m)));
+      toast.error('Konnte nicht als gelesen markiert werden.');
+    }
   };
 
   const openMessage = async (m: Message, close: () => void) => {
     close();
     if (!m.read_at) {
       setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, read_at: new Date().toISOString() } : x)));
-      supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', m.id).then(() => {});
+      supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', m.id).then(({ error }) => {
+        if (error) setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, read_at: null } : x)));
+      });
     }
     if (m.link) navigate(m.link);
   };

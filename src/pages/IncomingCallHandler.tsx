@@ -53,7 +53,13 @@ export const IncomingCallHandler = () => {
               user_id: userId || null
           };
           
-          await supabase.from('phone_calls').insert(payload);
+          const { error } = await supabase.from('phone_calls').insert(payload);
+          if (error) {
+              // Fenster offen lassen, damit die Meldung gelesen werden kann
+              console.error('Anruf speichern:', error);
+              setStatus('Anruf konnte nicht gespeichert werden. Bitte unter „Anrufe“ von Hand eintragen.');
+              return;
+          }
           setStatus('Anruf gespeichert');
       } else {
           setStatus('Anruf war bereits erfasst');

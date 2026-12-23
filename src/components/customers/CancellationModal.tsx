@@ -82,13 +82,15 @@ function CancellationForm({ c, x, onClose, onDone }: { c: Customer; x: Existing;
         place: form.place.trim(),
       });
       // Anschrift merken und in der Historie vermerken
-      await supabase.from('insurer_addresses').upsert({ name: form.insurer.trim(), address: form.insurerAddress.trim(), updated_by: user.id, updated_at: new Date().toISOString() });
-      await supabase.from('customer_notes').insert({
+      const { error: addrError } = await supabase.from('insurer_addresses').upsert({ name: form.insurer.trim(), address: form.insurerAddress.trim(), updated_by: user.id, updated_at: new Date().toISOString() });
+      const { error: noteError } = await supabase.from('customer_notes').insert({
         customer_id: c.id,
         created_by: user.id,
         body: `Kündigung erstellt: ${x.sub_category} bei ${form.insurer.trim()}${x.policy_number ? ` (Schein ${x.policy_number})` : ''}, ${form.extraordinary ? 'außerordentlich ' : ''}${form.date ? `zum ${format(new Date(`${form.date}T00:00:00`), 'dd.MM.yyyy')}` : 'zum nächstmöglichen Zeitpunkt'}`,
       });
       toast.success('Kündigung erstellt. Vom Kunden unterschreiben lassen und an die Gesellschaft schicken.');
+      if (noteError) toast.error('Der Eintrag in der Kundenhistorie konnte nicht gespeichert werden. Bitte von Hand vermerken.');
+      if (addrError) toast.error('Die Anschrift der Gesellschaft konnte nicht gemerkt werden.');
       onDone();
       onClose();
     } finally {

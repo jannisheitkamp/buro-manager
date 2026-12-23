@@ -144,17 +144,22 @@ export const Polls = () => {
       const existingVote = polls.find(p => p.id === pollId)?.votes?.find(v => v.user_id === user.id);
 
       if (existingVote) {
-        if (existingVote.option_id === optionId) {
-          // Clicked same option -> remove vote (toggle)
-           await supabase.from('poll_votes').delete().eq('id', existingVote.id);
-        } else {
-          // Clicked different option -> update vote
-          await supabase.from('poll_votes').delete().eq('id', existingVote.id);
-          await supabase.from('poll_votes').insert({ poll_id: pollId, option_id: optionId, user_id: user.id });
+        // Gleiche Option nochmal = Stimme zurückziehen; andere Option = löschen und neu setzen (kein Update-Recht)
+        const { error: delError } = await supabase.from('poll_votes').delete().eq('id', existingVote.id);
+        if (delError) throw delError;
+        if (existingVote.option_id !== optionId) {
+          const { error: insError } = await supabase.from('poll_votes').insert({ poll_id: pollId, option_id: optionId, user_id: user.id });
+          if (insError) {
+            // Alte Stimme wiederherstellen, damit sie nicht verloren geht
+            const { error: undoError } = await supabase.from('poll_votes').insert({ poll_id: pollId, option_id: existingVote.option_id, user_id: user.id });
+            toast.error(undoError ? 'Stimme konnte nicht geändert werden und ist jetzt entfernt. Bitte neu abstimmen.' : 'Stimme konnte nicht geändert werden. Deine bisherige Stimme gilt weiter.');
+            fetchPolls();
+            return;
+          }
         }
       } else {
-        // New vote
-        await supabase.from('poll_votes').insert({ poll_id: pollId, option_id: optionId, user_id: user.id });
+        const { error: insError } = await supabase.from('poll_votes').insert({ poll_id: pollId, option_id: optionId, user_id: user.id });
+        if (insError) throw insError;
       }
       
       // Realtime will update UI
@@ -167,7 +172,8 @@ export const Polls = () => {
   const handleDeletePoll = async () => {
     if (!deletePollId) return;
     try {
-      await supabase.from('polls').delete().eq('id', deletePollId);
+      const { error } = await supabase.from('polls').delete().eq('id', deletePollId);
+      if (error) throw error;
       toast.success('Umfrage gelöscht.');
       setDeletePollId(null);
       fetchPolls(); // Should happen via realtime but good to be safe

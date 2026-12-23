@@ -61,7 +61,10 @@ export function CustomerUpdatePanel({ customer, canEdit, onApplied }: { customer
         }
       }
       const lines = [...changes.filter((c) => picked[c.key]).map((c) => `${c.label}: ${c.next}`), req.payload?.message ? `Nachricht: ${req.payload.message}` : null].filter(Boolean);
-      if (lines.length) await supabase.from('customer_notes').insert({ customer_id: customer.id, created_by: user.id, body: `Daten-Update vom Kunden übernommen\n${lines.join('\n')}` });
+      if (lines.length) {
+        const { error: noteError } = await supabase.from('customer_notes').insert({ customer_id: customer.id, created_by: user.id, body: `Daten-Update vom Kunden übernommen\n${lines.join('\n')}` });
+        if (noteError) toast.error('Daten übernommen, aber der Eintrag in der Kundenhistorie fehlt.');
+      }
     }
     const { error } = await supabase.from('customer_update_requests').update({ status, handled_by: user.id, handled_at: new Date().toISOString() }).eq('id', req.id);
     setBusy(false);

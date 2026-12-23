@@ -61,11 +61,20 @@ export type Target = { customerId: string; entryId?: string | null };
 /** Datei aus dem Eingang einem Kunden oder Vertrag zuordnen. Die Datei bleibt, wo sie ist. */
 export async function assignInboxItem(item: InboxItem, target: Target, kind: CustomerDocKind, fileName: string, userId: string) {
   const name = fileName.trim() || item.file_name;
-  const { error } = target.entryId
-    ? await supabase.from('contract_documents').insert({ entry_id: target.entryId, file_path: item.file_path, file_name: name, kind: isContractKind(kind) ? kind : 'sonstiges', uploaded_by: userId })
-    : await supabase.from('customer_documents').insert({ customer_id: target.customerId, file_path: item.file_path, file_name: name, kind, uploaded_by: userId });
+  const table = target.entryId ? 'contract_documents' : 'customer_documents';
+  const { data, error } = target.entryId
+    ? await supabase.from('contract_documents').insert({ entry_id: target.entryId, file_path: item.file_path, file_name: name, kind: isContractKind(kind) ? kind : 'sonstiges', uploaded_by: userId }).select('id').single()
+    : await supabase.from('customer_documents').insert({ customer_id: target.customerId, file_path: item.file_path, file_name: name, kind, uploaded_by: userId }).select('id').single();
   if (error) throw error;
-  await supabase.from('share_inbox').delete().eq('id', item.id);
+  const { error: delError } = await supabase.from('share_inbox').delete().eq('id', item.id);
+  if (delError) {
+    // Zuordnung zurücknehmen: sonst zeigten Eingang und Dokument auf dieselbe Datei,
+    // und „Verwerfen“ im Eingang würde die Datei des Dokuments löschen
+    const { error: undoError } = await supabase.from(table).delete().eq('id', data.id);
+    throw new Error(undoError
+      ? 'Zugeordnet, aber nicht aus dem Eingang entfernt. Den Eintrag im Eingang bitte nicht verwerfen, sondern melden.'
+      : 'Konnte nicht aus dem Eingang entfernt werden, die Zuordnung wurde zurückgenommen. Bitte erneut versuchen.');
+  }
 }
 
 export async function discardInboxItem(item: InboxItem) {
