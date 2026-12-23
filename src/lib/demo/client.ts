@@ -257,7 +257,8 @@ class Query implements PromiseLike<Result> {
           // Wie der DB-Trigger: erfasste Verträge mit neuem Bewertungszeitraum neu berechnen
           table('production_entries').filter((e) => e.sub_category === r.name).forEach((e) => {
             const v = recalcPromille(e as PromilleEntry, Number(r.max_years));
-            if (v) Object.assign(e, v);
+            // Betrag aus der Vermittlerabrechnung bleibt stehen
+            if (v) Object.assign(e, e.amount_source === 'statement' ? { valuation_sum: v.valuation_sum, life_values: v.life_values } : v);
           });
         }
         if (t === 'customers') {
