@@ -3,6 +3,7 @@ import { Avatar } from '@/components/ui';
 import { PageHeader } from '@/components/ui';
 import { HeroDivider, HeroNumber, HeroPanel, HeroStat } from '@/components/ui/hero';
 import { supabase } from '@/lib/supabase';
+import { formatRole } from '@/lib/roles';
 import { fetchAll } from '@/lib/fetchAll';
 import { PROFILE_COLUMNS } from '@/lib/profiles';
 import { useStore } from '@/store/useStore';
@@ -222,22 +223,22 @@ export const Admin = () => {
                 <dl className="grid grid-cols-3 gap-6 px-6 py-5 sm:px-8">
                     <HeroStat label="Nutzer gesamt" value={stats.totalUsers} />
                     <HeroStat label="Warten auf Freigabe" value={stats.pendingUsers} accent={stats.pendingUsers > 0} />
-                    <HeroStat label="Letzter Vertrag" value={recentActivity[0] ? format(new Date(recentActivity[0].created_at), 'dd.MM. HH:mm') : '–'} />
+                    <HeroStat label="Letzter Vertrag" value={recentActivity[0] ? format(new Date(recentActivity[0].created_at), 'dd.MM.yy') : '–'} />
                 </dl>
             </HeroPanel>
 
             {/* User Management Section */}
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <h2 className="font-display text-lg font-semibold text-gray-900 dark:text-white">Benutzerverwaltung</h2>
-                    <div className="relative">
+                    <div className="relative w-full sm:w-auto">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input 
                             type="text" 
                             placeholder="Nutzer suchen..." 
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
-                            className="pl-10 pr-4 py-2 rounded-xl border-none bg-white dark:bg-gray-800 shadow-sm focus:ring-2 focus:ring-indigo-500/20 text-sm"
+                            className="w-full pl-10 pr-4 py-2 rounded-xl border-none bg-white dark:bg-gray-800 shadow-sm focus:ring-2 focus:ring-indigo-500/20 text-sm"
                         />
                     </div>
                 </div>
@@ -275,7 +276,7 @@ export const Admin = () => {
                                                             ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300"
                                                             : "bg-gray-100 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-300"
                                                     )}>
-                                                        {r}
+                                                        {formatRole(r)}
                                                     </span>
                                                 ))}
                                                 {(!u.roles || u.roles.length === 0) && <span className="text-gray-400 text-xs">-</span>}
@@ -385,7 +386,7 @@ export const Admin = () => {
                                                     ? "bg-purple-50 text-purple-700 border-purple-200"
                                                     : "bg-gray-100 text-gray-600 border-gray-200"
                                             )}>
-                                                {r}
+                                                {formatRole(r)}
                                             </span>
                                         ))}
                                     </div>

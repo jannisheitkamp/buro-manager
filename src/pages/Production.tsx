@@ -774,9 +774,10 @@ export const Production = () => {
 
   // Vertragsliste nach Einreichungsmonat gruppiert
   // Stornoreserve je Vertrag (gleiche Rechnung wie reserveSplit): angezeigt wird die Provision nach Abzug
-  const entryReserve = reserveByEntry(filteredEntries, statementItems);
-  const shownCommissionOf = (e: (typeof filteredEntries)[number]) => netOfReserve(e, entryReserve.get(e.id));
-  const reserveOf = (e: (typeof filteredEntries)[number]) => entryReserve.get(e.id)?.reserve ?? 0;
+  // je Vertrag unabhängig: einmal für alle Verträge (Liste, Kacheln, Verlauf)
+  const entryReserve = reserveByEntry(entries, statementItems);
+  const shownCommissionOf = (e: (typeof entries)[number]) => netOfReserve(e, entryReserve.get(e.id));
+  const reserveOf = (e: (typeof entries)[number]) => entryReserve.get(e.id)?.reserve ?? 0;
 
   const entryGroups = filteredEntries.reduce<{ key: string; label: string; count: number; commission: number; reserve: number; lifeValues: number; entries: typeof filteredEntries }[]>((groups, e) => {
       const key = String(e.submission_date || '').slice(0, 7);
@@ -805,7 +806,8 @@ export const Production = () => {
   // Bereiche mit Verträgen; die sechs klassischen Sparten bleiben immer sichtbar
   const categoryTiles = AREAS.map(t => {
       const rows = baseEntries.filter(e => e.category === t.id && countsAsActive(e));
-      return { id: t.id, label: t.label, amount: rows.reduce((a, e) => a + Number(e.commission_amount || 0), 0), count: rows.length };
+      // nach Abzug der Stornoreserve, wie die Jahreszahl
+      return { id: t.id, label: t.label, amount: rows.reduce((a, e) => Math.round(a * 100 + shownCommissionOf(e) * 100) / 100, 0), count: rows.length };
   }).filter(t => t.count > 0 || ['life', 'health', 'property', 'car', 'legal', 'other'].includes(t.id) || t.id === filterCategory);
 
   // Stornierte Verträge zählen nicht in Summen, Diagramme und Rangliste (ein Nummernwechsel schon)
@@ -840,7 +842,7 @@ export const Production = () => {
           return {
               key,
               label: format(date, 'MMM', { locale: de }).replace('.', ''),
-              commission: rows.reduce((acc, e) => acc + Number(e.commission_amount || 0), 0),
+              commission: rows.reduce((acc, e) => Math.round(acc * 100 + shownCommissionOf(e) * 100) / 100, 0), // nach Stornoreserve
               lifeValues,
               current: key === format(now, 'yyyy-MM'),
               future: date > now,
@@ -973,8 +975,8 @@ export const Production = () => {
       </select>
   );
   const importButton = (
-      <button type="button" className="btn-secondary" onClick={() => setStatementImportOpen(true)} title="Vermittlerabrechnungen (PDF) importieren">
-          <UploadCloud className="h-4 w-4" /> Abrechnungen
+      <button type="button" className="btn-secondary" onClick={() => setStatementImportOpen(true)} title="Vermittlerabrechnungen (PDF) importieren" aria-label="Abrechnungen">
+          <UploadCloud className="h-4 w-4" /> <span className={viewMode === 'reconcile' ? undefined : 'hidden sm:inline'}>Abrechnungen</span>
       </button>
   );
 
@@ -991,16 +993,16 @@ export const Production = () => {
             ) : (
                 <>
                     {yearSelect}
-                    <button type="button" className="btn-secondary" onClick={() => setReviewOpen(true)} disabled={loading} title="Dein Jahr im Antragsbuch">
-                        <Sparkles className="h-4 w-4" /> Rückblick {selectedYear === 'all' ? thisYear : selectedYear}
+                    <button type="button" className="btn-secondary" onClick={() => setReviewOpen(true)} disabled={loading} title="Dein Jahr im Antragsbuch" aria-label={`Rückblick ${selectedYear === 'all' ? thisYear : selectedYear}`}>
+                        <Sparkles className="h-4 w-4" /> <span className="hidden sm:inline">Rückblick {selectedYear === 'all' ? thisYear : selectedYear}</span>
                     </button>
-                    <button type="button" className="btn-secondary" onClick={() => { setLvUserId(user?.id || ''); setLvModalOpen(true); }}>
-                        <ListChecks className="h-4 w-4" /> LW-Stand
+                    <button type="button" className="btn-secondary" onClick={() => { setLvUserId(user?.id || ''); setLvModalOpen(true); }} aria-label="LW-Stand" title="LW-Stand">
+                        <ListChecks className="h-4 w-4" /> <span className="hidden sm:inline">LW-Stand</span>
                     </button>
                     {importButton}
                     <MenuRoot as="div" className="relative">
-                        <MenuButton className="btn-secondary">
-                            <FileDown className="h-4 w-4" /> Export <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
+                        <MenuButton className="btn-secondary" aria-label="Export" title="Export">
+                            <FileDown className="h-4 w-4" /> <span className="hidden sm:inline">Export</span> <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
                         </MenuButton>
                         <MenuItems anchor={{ to: 'bottom end', gap: 6 }} className="z-50 w-56 animate-pop-in rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl focus:outline-none dark:border-gray-700 dark:bg-gray-800">
                             <MenuItem>
