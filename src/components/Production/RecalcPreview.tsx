@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { Modal } from '@/components/Modal';
 import { Button } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { methodOf, productByName } from '@/lib/products';
 import { planRecalc, type RecalcEntry } from '@/lib/recalc';
 
@@ -30,9 +31,11 @@ export const RecalcPreview = ({ userId, myRates, product, quietIfEmpty, onClose,
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    let q = supabase.from('production_entries').select(COLS).eq('user_id', userId);
-    if (product) q = q.eq('sub_category', product);
-    q.then(({ data }) => setEntries((data as RecalcEntry[]) || []));
+    fetchAll((a, b) => {
+      let q = supabase.from('production_entries').select(COLS).eq('user_id', userId);
+      if (product) q = q.eq('sub_category', product);
+      return q.order('id').range(a, b);
+    }).then(({ data }) => setEntries((data as unknown as RecalcEntry[]) || []));
   }, [userId, product]);
 
   const plan = useMemo(

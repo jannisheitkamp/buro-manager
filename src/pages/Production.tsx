@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ContractDocuments } from '@/components/ContractDocuments';
 import { DOC_KINDS, uploadContractDocument, type DocKind } from '@/lib/contractDocuments';
 import { supabase } from '@/lib/supabase';
+import { fetchAll } from '@/lib/fetchAll';
 import { useStore } from '@/store/useStore';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
@@ -358,7 +359,9 @@ export const Production = () => {
   
   useEffect(() => {
       if (viewMode !== 'leaderboard') return;
-      supabase.rpc('team_production').then(({ data, error }) => {
+      // Ohne id: nach allen Spalten sortieren, Gleichstände sind identische Zeilen
+      fetchAll<{ user_id: string; status: string; submission_date: string; commission_amount: number | null; life_values: number | null }>((a, b) => supabase.rpc('team_production')
+          .order('user_id').order('submission_date').order('status').order('commission_amount').order('life_values').range(a, b)).then(({ data, error }) => {
           if (error) toast.error('Rangliste konnte nicht geladen werden.');
           else setTeamRows(data || []);
       });
@@ -408,24 +411,27 @@ export const Production = () => {
 
   const fetchEntries = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    // Seitenweise: Supabase liefert je Abruf höchstens 1000 Zeilen und schneidet den Rest still ab
+    const { data, error } = await fetchAll((a, b) => supabase
         .from('production_entries')
         .select(`
             *,
             profiles:user_id (full_name, avatar_url, agency_number),
             manager:managed_by (full_name, avatar_url, agency_number)
         `)
-        .order('created_at', { ascending: false });
-    
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(a, b));
+
     if (error) {
         console.error(error);
         toast.error('Fehler beim Laden.');
     } else {
         setEntries(data || []);
     }
-    const { data: payouts } = await supabase.from('courtage_payouts').select('entry_id, year, received_date');
+    const { data: payouts } = await fetchAll((a, b) => supabase.from('courtage_payouts').select('entry_id, year, received_date').order('entry_id').order('year').range(a, b));
     setCourtagePayouts(payouts || []);
-    const { data: docs } = await supabase.from('contract_documents').select('entry_id');
+    const { data: docs } = await fetchAll((a, b) => supabase.from('contract_documents').select('entry_id').order('id').range(a, b));
     const counts = new Map<string, number>();
     (docs || []).forEach((d: { entry_id: string }) => counts.set(d.entry_id, (counts.get(d.entry_id) || 0) + 1));
     setDocCounts(counts);
@@ -438,7 +444,7 @@ export const Production = () => {
 
   useEffect(() => {
     if (!user) return;
-    supabase.from('commission_items').select('policy_norm, entry_id, amount_paid, amount_reserve, kind, period_from, booking_month').eq('user_id', user.id)
+    fetchAll((a, b) => supabase.from('commission_items').select('policy_norm, entry_id, amount_paid, amount_reserve, kind, period_from, booking_month').eq('user_id', user.id).order('id').range(a, b))
         .then(({ data }) => setStatementItems(data || []));
   }, [user, statementsVersion]);
 
